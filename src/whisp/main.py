@@ -186,6 +186,7 @@ class WhispApp(Adw.Application):
             win.load_notes(skip_restore=True)
             
         search_terms = None
+        target_editor = None
         for file in files:
             uri = file.get_uri() or ""
             if uri.startswith("whisp://"):
@@ -196,33 +197,23 @@ class WhispApp(Adw.Application):
                     search_terms = terms
                 continue
             path = file.get_path()
+            if not path and uri.startswith("file://"):
+                from urllib.parse import unquote, urlparse
+                path = unquote(urlparse(uri).path)
             if path:
                 from pathlib import Path
-                target_path = Path(path)
+                target_path = Path(path).resolve()
                 # Check if it's already in the carousel
-                found = False
+                found_editor = None
                 n_pages = win.carousel.get_n_pages()
                 for i in range(n_pages):
                     editor = cast(NoteEditor, win.carousel.get_nth_page(i))
-                    if editor.file_path and Path(editor.file_path).name == target_path.name:
-                        def do_scroll(ed: NoteEditor = editor):
-                            if win.carousel.get_width() == 0:
-                                attempts = getattr(do_scroll, 'attempts', 0) + 1
-                                setattr(do_scroll, 'attempts', attempts)
-                                if attempts < 20:
-                                    return True
-                            win.carousel.scroll_to(ed, False)
-                            ed.textview.grab_focus()
-                            return False
-                        
-                        from gi.repository import GLib
-                        GLib.timeout_add(50, do_scroll)
-                        GLib.timeout_add(150, do_scroll)
-                        found = True
+                    if editor.file_path and Path(editor.file_path).resolve() == target_path:
+                        found_editor = editor
                         break
                 
-                # If not, add it
-                if not found:
+                # If not in carousel, add it
+                if not found_editor:
                     insert_idx = None
                     if n_pages > 0:
                         last_editor = cast(NoteEditor, win.carousel.get_nth_page(n_pages - 1))
@@ -230,15 +221,35 @@ class WhispApp(Adw.Application):
                             insert_idx = n_pages - 1
                             
                     if insert_idx is not None:
-                        win.add_note(path, index=insert_idx)
+                        target_editor = win.add_note(str(target_path), grab_focus=False, index=insert_idx)
                     else:
-                        win.add_note(path)
+                        target_editor = win.add_note(str(target_path), grab_focus=False)
+                else:
+                    target_editor = found_editor
                     
         win.present()
+        win.carousel.set_opacity(1)
+        win.update_title()
+
+        if target_editor:
+            def do_scroll(ed: NoteEditor = target_editor):
+                if win.carousel.get_width() == 0:
+                    attempts = getattr(do_scroll, 'attempts', 0) + 1
+                    setattr(do_scroll, 'attempts', attempts)
+                    if attempts < 20:
+                        return True
+                win.carousel.scroll_to(ed, False)
+                ed.textview.grab_focus()
+                win.update_title()
+                return False
+
+            GLib.idle_add(do_scroll)
+            GLib.timeout_add(50, do_scroll)
+            GLib.timeout_add(150, do_scroll)
+
         if search_terms:
             win.open_search(search_terms)
-            
-        from gi.repository import GLib
+
         def reset_flag():
             self._opening_files = False
             return False

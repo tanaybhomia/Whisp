@@ -479,6 +479,58 @@ class TestEditor(unittest.TestCase):
         text = editor.buffer.get_text(editor.buffer.get_start_iter(), editor.buffer.get_end_iter(), False)
         self.assertEqual(text, "1. First\n2. Third\n3. Second")
 
+    def test_load_and_save_txt_file(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.NamedTemporaryFile(suffix=".txt", mode="w+", delete=False, encoding="utf-8") as f:
+            f.write("Hello from text file!\nSecond line.")
+            f_path = Path(f.name)
+        try:
+            editor = NoteEditor(file_path=f_path)
+            start, end = editor.buffer.get_bounds()
+            text = editor.buffer.get_text(start, end, True)
+            self.assertEqual(text, "Hello from text file!\nSecond line.")
+
+            # Modify and save
+            editor.buffer.set_text("Updated text content.")
+            editor.save_file()
+            self.assertEqual(f_path.read_text(encoding="utf-8"), "Updated text content.")
+        finally:
+            if f_path.exists():
+                f_path.unlink()
+
+    def test_cleanup_abandoned_empty_notes_protects_external_file(self):
+        import tempfile
+        from pathlib import Path
+        from whisp.config import DATA_DIR
+        # External txt file
+        with tempfile.NamedTemporaryFile(suffix=".txt", mode="w+", delete=False, encoding="utf-8") as f:
+            f.write("")
+            ext_path = Path(f.name)
+
+        # Internal Whisp file
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        int_path = DATA_DIR / "temp_empty_test_note.md"
+        int_path.write_text("", encoding="utf-8")
+
+        mock_window = MagicMock()
+        mock_window.carousel = MagicMock()
+        ext_editor = NoteEditor(file_path=ext_path)
+        int_editor = NoteEditor(file_path=int_path)
+        mock_window.carousel.get_n_pages.return_value = 3
+        mock_window.carousel.get_nth_page.side_effect = lambda idx: ext_editor if idx == 1 else int_editor
+
+        from whisp.window import WhispWindow
+        WhispWindow.cleanup_abandoned_empty_notes(mock_window, 0)
+
+        # External file must NOT be unlinked
+        self.assertTrue(ext_path.exists(), "External .txt file should never be unlinked by cleanup")
+        # Internal file must be unlinked
+        self.assertFalse(int_path.exists(), "Internal note in DATA_DIR should be unlinked when empty")
+
+        if ext_path.exists():
+            ext_path.unlink()
+
 
 if __name__ == "__main__":
     unittest.main()

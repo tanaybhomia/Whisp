@@ -2,11 +2,12 @@
 Name=Whisp
 GenericName=Note Taker
 Comment=A minimalist note taking widget application
-Exec=@bindir@/whisp
+Exec=@bindir@/whisp %F
 Icon=io.github.tanaybhomia.Whisp
 Terminal=false
 Type=Application
 Categories=Utility;TextEditor;
 Keywords=notes;markdown;notepad;mobile;touch;
+MimeType=text/plain;text/markdown;text/x-markdown;
 StartupNotify=true
 DBusActivatable=true

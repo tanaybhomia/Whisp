@@ -342,5 +342,11 @@
     </release>
   </releases>
 
+  <mimetypes>
+    <mimetype>text/plain</mimetype>
+    <mimetype>text/markdown</mimetype>
+    <mimetype>text/x-markdown</mimetype>
+  </mimetypes>
+
   <launchable type="desktop-id">io.github.tanaybhomia.Whisp.desktop</launchable>
 </component>

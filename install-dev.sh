@@ -70,11 +70,12 @@ install() {
 [Desktop Entry]
 Name=Whisp (Development)
 Comment=A minimalist, gesture-driven scratchpad for GNOME.
-Exec=$APP_DIR/run.sh --dev
+Exec=$APP_DIR/run.sh --dev %F
 Icon=io.github.tanaybhomia.Whisp.Devel
 Terminal=false
 Type=Application
 Categories=Utility;TextEditor;
+MimeType=text/plain;text/markdown;text/x-markdown;
 StartupNotify=true
 EOF
 

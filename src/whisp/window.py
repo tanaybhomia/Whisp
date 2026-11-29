@@ -767,7 +767,9 @@ class WhispWindow(Adw.ApplicationWindow):
             if editor.is_empty():
                 try:
                     if editor.file_path and Path(editor.file_path).exists():
-                        Path(editor.file_path).unlink()
+                        # Only delete empty notes that belong to Whisp's own DATA_DIR
+                        if Path(editor.file_path).resolve().parent == DATA_DIR.resolve():
+                            Path(editor.file_path).unlink()
                 except:
                     pass
                 self.carousel.remove(editor)

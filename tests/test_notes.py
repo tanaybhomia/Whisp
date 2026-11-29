@@ -135,5 +135,36 @@ class TestMatching(unittest.TestCase):
         self.assertTrue(match_all_terms(self.entry, ["groc"]))
         self.assertFalse(match_all_terms(self.entry, ["grocry"]))
 
+    def test_do_open_txt_file(self):
+        from unittest.mock import MagicMock, patch
+        from pathlib import Path
+        import tempfile
+        from whisp.main import WhispApp
+
+        with tempfile.NamedTemporaryFile(suffix=".txt", mode="w+", delete=False, encoding="utf-8") as f:
+            f.write("Some notes in txt")
+            file_path = f.name
+
+        try:
+            mock_file = MagicMock()
+            mock_file.get_uri.return_value = f"file://{file_path}"
+            mock_file.get_path.return_value = file_path
+
+            app = WhispApp()
+            mock_win = MagicMock()
+            mock_win.carousel.get_n_pages.return_value = 0
+
+            with patch.object(app, "get_windows", return_value=[mock_win]):
+                app.do_open([mock_file], 1, "")
+
+            mock_win.add_note.assert_called_once_with(str(Path(file_path).resolve()), grab_focus=False)
+            mock_win.carousel.set_opacity.assert_called_with(1)
+            mock_win.update_title.assert_called()
+            mock_win.present.assert_called_once()
+        finally:
+            if os.path.exists(file_path):
+                os.unlink(file_path)
+
+
 if __name__ == '__main__':
     unittest.main()

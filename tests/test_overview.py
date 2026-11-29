@@ -73,6 +73,12 @@ class TestOverview(unittest.TestCase):
         card.set_highlighted("")
         self.assertEqual(card.title_label.get_text(), "My Title")
 
+        card_active = NoteCard(self.overview, path, "Active Note", "Preview", is_active=True)
+        self.assertTrue(card_active.is_active)
+        self.assertTrue(card_active.has_css_class("active-note"))
+        card_active.set_content("Active Note 2", "Preview 2", is_pinned=False, is_active=False)
+        self.assertFalse(card_active.has_css_class("active-note"))
+
     def test_overview_init(self):
         self.assertIsInstance(self.overview, Gtk.Box)
         self.assertIsInstance(self.overview.search_entry, Gtk.SearchEntry)

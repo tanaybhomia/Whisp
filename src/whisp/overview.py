@@ -21,10 +21,11 @@ _ = gettext.gettext
 
 if TYPE_CHECKING:
     from whisp.window import WhispWindow
+    from whisp.editor import NoteEditor
 
 
 def extract_note_preview(content: str) -> tuple[str, str]:
-    """Extract clean title and 3-4 line body preview without markdown markers."""
+    """Extract clean title and 2-3 line body preview without markdown markers."""
     if not content.strip():
         return (_("New Note"), "")
     lines = content.strip().split("\n")
@@ -41,8 +42,10 @@ def extract_note_preview(content: str) -> tuple[str, str]:
         clean = re.sub(r"^\d+\.\s+", "", clean)
         clean = re.sub(r"^>\s*", "", clean)
         clean = re.sub(r"^\[[ xX]\]\s*", "", clean)
+        if len(clean) > 60:
+            clean = clean[:57] + "..."
         body_lines.append(clean)
-        if len(body_lines) >= 4:
+        if len(body_lines) >= 3:
             break
 
     body_preview = "\n".join(body_lines)
@@ -72,21 +75,21 @@ class NewNoteCard(Gtk.Box):
     """Card widget representing the '+ New Note' action tile in the grid."""
 
     def __init__(self, overview: "NotesOverview"):
-        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self.overview = overview
         self.add_css_class("card")
         self.add_css_class("activatable")
         self.add_css_class("whisp-new-note-card")
-        self.set_size_request(190, 140)
+        self.set_size_request(130, 115)
 
-        inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         inner.set_valign(Gtk.Align.CENTER)
         inner.set_halign(Gtk.Align.CENTER)
         inner.set_hexpand(True)
         inner.set_vexpand(True)
 
         icon = Gtk.Image.new_from_icon_name("list-add-symbolic")
-        icon.set_pixel_size(28)
+        icon.set_pixel_size(24)
         icon.add_css_class("accent")
         inner.append(icon)
 
@@ -108,29 +111,35 @@ class NoteCard(Gtk.Box):
         title: str,
         preview: str,
         is_pinned: bool = False,
+        is_active: bool = False,
     ):
-        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         self.overview = overview
         self.file_path = file_path
         self.title_text = title
         self.preview_text = preview
         self.is_pinned = is_pinned
+        self.is_active = is_active
 
         self.add_css_class("card")
         self.add_css_class("activatable")
         self.add_css_class("whisp-note-card")
-        self.set_size_request(190, 140)
+        if is_active:
+            self.add_css_class("active-note")
+        self.set_size_request(130, 115)
 
         # Header row: Title + Pin icon
         header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         self.title_label = Gtk.Label(label=title, xalign=0)
         self.title_label.add_css_class("heading")
         self.title_label.set_ellipsize(Pango.EllipsizeMode.END)
+        self.title_label.set_max_width_chars(14)
         self.title_label.set_hexpand(True)
         header.append(self.title_label)
 
         self.pin_icon = Gtk.Image.new_from_icon_name("io.github.tanaybhomia.Whisp-pin-symbolic")
         self.pin_icon.set_visible(is_pinned)
+        self.pin_icon.set_pixel_size(14)
         self.pin_icon.add_css_class("dim-label")
         header.append(self.pin_icon)
         self.append(header)
@@ -139,7 +148,9 @@ class NoteCard(Gtk.Box):
         self.body_label = Gtk.Label(label=preview, xalign=0, yalign=0)
         self.body_label.add_css_class("dim-label")
         self.body_label.set_wrap(True)
-        self.body_label.set_lines(4)
+        self.body_label.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        self.body_label.set_lines(3)
+        self.body_label.set_max_width_chars(14)
         self.body_label.set_ellipsize(Pango.EllipsizeMode.END)
         self.body_label.set_vexpand(True)
         self.body_label.set_hexpand(True)
@@ -147,13 +158,18 @@ class NoteCard(Gtk.Box):
 
         self._setup_dnd()
 
-    def set_content(self, title: str, preview: str, is_pinned: bool):
+    def set_content(self, title: str, preview: str, is_pinned: bool, is_active: bool = False):
         self.title_text = title
         self.preview_text = preview
         self.is_pinned = is_pinned
+        self.is_active = is_active
         self.title_label.set_text(title)
         self.body_label.set_text(preview)
         self.pin_icon.set_visible(is_pinned)
+        if is_active:
+            self.add_css_class("active-note")
+        else:
+            self.remove_css_class("active-note")
 
     def set_highlighted(self, search_text: str, snippet: str | None = None):
         """Update labels with search highlight markup."""
@@ -251,17 +267,17 @@ class NotesOverview(Gtk.Box):
         grid_clamp = Adw.Clamp()
         grid_clamp.set_maximum_size(1000)
         grid_clamp.set_tightening_threshold(600)
-        grid_clamp.set_margin_top(16)
-        grid_clamp.set_margin_bottom(24)
-        grid_clamp.set_margin_start(16)
-        grid_clamp.set_margin_end(16)
+        grid_clamp.set_margin_top(12)
+        grid_clamp.set_margin_bottom(16)
+        grid_clamp.set_margin_start(12)
+        grid_clamp.set_margin_end(12)
 
         self.flow_box = Gtk.FlowBox()
         self.flow_box.set_selection_mode(Gtk.SelectionMode.NONE)
         self.flow_box.set_valign(Gtk.Align.START)
-        self.flow_box.set_halign(Gtk.Align.CENTER)
-        self.flow_box.set_column_spacing(16)
-        self.flow_box.set_row_spacing(16)
+        self.flow_box.set_halign(Gtk.Align.FILL)
+        self.flow_box.set_column_spacing(12)
+        self.flow_box.set_row_spacing(12)
         self.flow_box.set_min_children_per_line(1)
         self.flow_box.set_max_children_per_line(4)
         self.flow_box.set_homogeneous(True)
@@ -316,14 +332,34 @@ class NotesOverview(Gtk.Box):
         # 2. Get ordered note files
         files = self._get_ordered_files()
 
+        # Check currently active editor in carousel
+        current_editor = self.parent_window.get_current_editor()
+        active_path = current_editor.file_path if current_editor else None
+
+        open_editors = {}
+        for i in range(self.parent_window.carousel.get_n_pages()):
+            ed = cast("NoteEditor", self.parent_window.carousel.get_nth_page(i))
+            if ed.file_path:
+                open_editors[Path(ed.file_path).name] = ed
+
         # 3. Add note cards
         for f in files:
-            entry = self.note_index.load(f)
-            if entry is None or entry.get("blank", False):
-                continue
-            title, preview = extract_note_preview(entry.get("content", ""))
+            if f.name in open_editors:
+                ed = open_editors[f.name]
+                start, end = ed.buffer.get_bounds()
+                content = ed.buffer.get_text(start, end, True)
+                if not content.strip():
+                    continue
+                title, preview = extract_note_preview(content)
+            else:
+                entry = self.note_index.load(f)
+                if entry is None or entry.get("blank", False):
+                    continue
+                title, preview = extract_note_preview(entry.get("content", ""))
+
             is_pinned = self.parent_window.metadata.get(f.name, {}).get("pinned", False)
-            card = NoteCard(self, f, title, preview, is_pinned=is_pinned)
+            is_active = (active_path is not None and f.name == Path(active_path).name)
+            card = NoteCard(self, f, title, preview, is_pinned=is_pinned, is_active=is_active)
             self.flow_box.append(card)
 
         # Re-apply search filter if user already had text in search entry

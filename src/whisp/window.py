@@ -1171,17 +1171,31 @@ class WhispWindow(Adw.ApplicationWindow):
             border: 2px solid @accent_bg_color;
             box-shadow: inset 0 0 0 2px @window_bg_color;
         }}
+
+        flowbox > flowboxchild {{
+            padding: 0;
+            margin: 0;
+            border-radius: 12px;
+        }}
+        flowbox > flowboxchild:focus {{
+            outline: none;
+        }}
         
         .whisp-note-card {{
             background-color: @card_bg_color;
             border: 1px solid @borders;
             border-radius: 12px;
-            padding: 14px 16px;
+            padding: 12px 14px;
             transition: background-color 150ms ease, border-color 150ms ease;
         }}
         .whisp-note-card:hover {{
             background-color: @card_hover_bg_color;
             border-color: @accent_color;
+        }}
+        .whisp-note-card.active-note {{
+            border-color: @accent_color;
+            outline: 2px solid @accent_color;
+            outline-offset: 1px;
         }}
         .whisp-note-card.drop-hover {{
             border-color: @accent_color;
@@ -1194,7 +1208,7 @@ class WhispWindow(Adw.ApplicationWindow):
         .whisp-new-note-card {{
             border: 2px dashed @borders;
             border-radius: 12px;
-            padding: 14px 16px;
+            padding: 12px 14px;
             background-color: transparent;
             transition: background-color 150ms ease, border-color 150ms ease;
         }}

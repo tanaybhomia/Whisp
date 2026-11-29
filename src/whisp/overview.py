@@ -1,0 +1,501 @@
+import os
+import re
+from pathlib import Path
+from typing import cast, Any, TYPE_CHECKING
+import gettext
+
+import gi
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Gtk, Adw, Gdk, GLib, Pango, GObject
+
+from whisp.config import DATA_DIR
+from whisp.notes import NoteIndex, match_all_terms, first_match_offset
+
+_ = gettext.gettext
+
+if TYPE_CHECKING:
+    from whisp.window import WhispWindow
+
+
+def extract_note_preview(content: str) -> tuple[str, str]:
+    """Extract clean title and 3-4 line body preview without markdown markers."""
+    if not content.strip():
+        return (_("New Note"), "")
+    lines = content.strip().split("\n")
+    first_line = lines[0].strip()
+    title = re.sub(r"^#+\s*", "", first_line).strip() or _("Untitled Note")
+
+    body_lines = []
+    for line in lines[1:]:
+        clean = line.strip()
+        if not clean:
+            continue
+        clean = re.sub(r"^#+\s*", "", clean)
+        clean = re.sub(r"^[-*+]\s+", "", clean)
+        clean = re.sub(r"^\d+\.\s+", "", clean)
+        clean = re.sub(r"^>\s*", "", clean)
+        clean = re.sub(r"^\[[ xX]\]\s*", "", clean)
+        body_lines.append(clean)
+        if len(body_lines) >= 4:
+            break
+
+    body_preview = "\n".join(body_lines)
+    return title, body_preview
+
+
+def build_highlighted_markup(text: str, search_text: str) -> str:
+    """Highlight occurrences of search_text in text using Pango markup."""
+    if not search_text or not text:
+        return GLib.markup_escape_text(text)
+
+    pattern = re.compile(re.escape(search_text), re.IGNORECASE)
+    pos = 0
+    pieces = []
+    for match in pattern.finditer(text):
+        start, end = match.span()
+        pieces.append(GLib.markup_escape_text(text[pos:start]))
+        pieces.append(
+            f'<span background="#f9f06b" color="#000000">{GLib.markup_escape_text(text[start:end])}</span>'
+        )
+        pos = end
+    pieces.append(GLib.markup_escape_text(text[pos:]))
+    return "".join(pieces)
+
+
+class NewNoteCard(Gtk.Box):
+    """Card widget representing the '+ New Note' action tile in the grid."""
+
+    def __init__(self, overview: "NotesOverview"):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.overview = overview
+        self.add_css_class("card")
+        self.add_css_class("activatable")
+        self.add_css_class("whisp-new-note-card")
+        self.set_size_request(190, 140)
+
+        inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        inner.set_valign(Gtk.Align.CENTER)
+        inner.set_halign(Gtk.Align.CENTER)
+        inner.set_hexpand(True)
+        inner.set_vexpand(True)
+
+        icon = Gtk.Image.new_from_icon_name("list-add-symbolic")
+        icon.set_pixel_size(28)
+        icon.add_css_class("accent")
+        inner.append(icon)
+
+        lbl = Gtk.Label(label=_("New Note"))
+        lbl.add_css_class("heading")
+        lbl.add_css_class("accent")
+        inner.append(lbl)
+
+        self.append(inner)
+
+
+class NoteCard(Gtk.Box):
+    """Card widget representing an individual note with title, preview, and drag-and-drop."""
+
+    def __init__(
+        self,
+        overview: "NotesOverview",
+        file_path: Path,
+        title: str,
+        preview: str,
+        is_pinned: bool = False,
+    ):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        self.overview = overview
+        self.file_path = file_path
+        self.title_text = title
+        self.preview_text = preview
+        self.is_pinned = is_pinned
+
+        self.add_css_class("card")
+        self.add_css_class("activatable")
+        self.add_css_class("whisp-note-card")
+        self.set_size_request(190, 140)
+
+        # Header row: Title + Pin icon
+        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self.title_label = Gtk.Label(label=title, xalign=0)
+        self.title_label.add_css_class("heading")
+        self.title_label.set_ellipsize(Pango.EllipsizeMode.END)
+        self.title_label.set_hexpand(True)
+        header.append(self.title_label)
+
+        self.pin_icon = Gtk.Image.new_from_icon_name("io.github.tanaybhomia.Whisp-pin-symbolic")
+        self.pin_icon.set_visible(is_pinned)
+        self.pin_icon.add_css_class("dim-label")
+        header.append(self.pin_icon)
+        self.append(header)
+
+        # Body snippet preview
+        self.body_label = Gtk.Label(label=preview, xalign=0, yalign=0)
+        self.body_label.add_css_class("dim-label")
+        self.body_label.set_wrap(True)
+        self.body_label.set_lines(4)
+        self.body_label.set_ellipsize(Pango.EllipsizeMode.END)
+        self.body_label.set_vexpand(True)
+        self.body_label.set_hexpand(True)
+        self.append(self.body_label)
+
+        self._setup_dnd()
+
+    def set_content(self, title: str, preview: str, is_pinned: bool):
+        self.title_text = title
+        self.preview_text = preview
+        self.is_pinned = is_pinned
+        self.title_label.set_text(title)
+        self.body_label.set_text(preview)
+        self.pin_icon.set_visible(is_pinned)
+
+    def set_highlighted(self, search_text: str, snippet: str | None = None):
+        """Update labels with search highlight markup."""
+        if not search_text:
+            self.title_label.set_text(self.title_text)
+            self.body_label.set_text(self.preview_text)
+            return
+
+        self.title_label.set_markup(build_highlighted_markup(self.title_text, search_text))
+        text_to_show = snippet if snippet is not None else self.preview_text
+        self.body_label.set_markup(build_highlighted_markup(text_to_show, search_text))
+
+    def _setup_dnd(self):
+        # Drag Source
+        drag_source = Gtk.DragSource.new()
+        drag_source.set_actions(Gdk.DragAction.MOVE)
+
+        def on_prepare(source, x, y):
+            if self.overview.is_searching:
+                return None
+            return Gdk.ContentProvider.new_for_value(str(self.file_path))
+
+        def on_drag_begin(source, drag):
+            self.add_css_class("is-dragging")
+            try:
+                paintable = Gtk.WidgetPaintable.new(self)
+                source.set_icon(paintable, 20, 20)
+            except Exception:
+                pass
+
+        def on_drag_end(source, drag, delete_data):
+            self.remove_css_class("is-dragging")
+
+        drag_source.connect("prepare", on_prepare)
+        drag_source.connect("drag-begin", on_drag_begin)
+        drag_source.connect("drag-end", on_drag_end)
+        self.add_controller(drag_source)
+
+        # Drop Target
+        drop_target = Gtk.DropTarget.new(GObject.TYPE_STRING, Gdk.DragAction.MOVE)
+
+        def on_enter(target, x, y):
+            if self.overview.is_searching:
+                return Gdk.DragAction(0)
+            self.add_css_class("drop-hover")
+            return Gdk.DragAction.MOVE
+
+        def on_leave(target):
+            self.remove_css_class("drop-hover")
+
+        def on_drop(target, value, x, y):
+            self.remove_css_class("drop-hover")
+            if self.overview.is_searching or not value:
+                return False
+            self.overview.on_card_reordered(value, self.file_path)
+            return True
+
+        drop_target.connect("enter", on_enter)
+        drop_target.connect("leave", on_leave)
+        drop_target.connect("drop", on_drop)
+        self.add_controller(drop_target)
+
+
+class NotesOverview(Gtk.Box):
+    """Grid Overview view for browsing, filtering, and reordering notes."""
+
+    def __init__(self, parent_window: "WhispWindow", search_entry: Gtk.SearchEntry | None = None):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        self.parent_window = parent_window
+        self.note_index = NoteIndex()
+        self.is_searching = False
+        self._search_timeout_id = 0
+
+        self.search_entry = search_entry or getattr(parent_window, "search_entry", None)
+        if self.search_entry is None:
+            self.search_entry = Gtk.SearchEntry()
+        self.search_entry.connect("search-changed", self.on_search_changed)
+        self.search_entry.connect("stop-search", self.on_stop_search)
+
+        # Content stack: Grid view or Empty search status
+        self.stack = Gtk.Stack()
+        self.stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+        self.stack.set_transition_duration(200)
+        self.stack.set_vexpand(True)
+        self.stack.set_hexpand(True)
+        self.append(self.stack)
+
+        # Grid view inside ScrolledWindow
+        scrolled = Gtk.ScrolledWindow()
+        scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scrolled.set_vexpand(True)
+        scrolled.set_hexpand(True)
+
+        grid_clamp = Adw.Clamp()
+        grid_clamp.set_maximum_size(1000)
+        grid_clamp.set_tightening_threshold(600)
+        grid_clamp.set_margin_top(16)
+        grid_clamp.set_margin_bottom(24)
+        grid_clamp.set_margin_start(16)
+        grid_clamp.set_margin_end(16)
+
+        self.flow_box = Gtk.FlowBox()
+        self.flow_box.set_selection_mode(Gtk.SelectionMode.NONE)
+        self.flow_box.set_valign(Gtk.Align.START)
+        self.flow_box.set_halign(Gtk.Align.CENTER)
+        self.flow_box.set_column_spacing(16)
+        self.flow_box.set_row_spacing(16)
+        self.flow_box.set_min_children_per_line(1)
+        self.flow_box.set_max_children_per_line(4)
+        self.flow_box.set_homogeneous(True)
+        self.flow_box.connect("child-activated", self.on_child_activated)
+
+        grid_clamp.set_child(self.flow_box)
+        scrolled.set_child(grid_clamp)
+        self.stack.add_named(scrolled, "grid")
+
+        # Empty search results status page
+        self.status_page = Adw.StatusPage()
+        self.status_page.set_icon_name("system-search-symbolic")
+        self.status_page.set_title(_("No Notes Found"))
+        self.status_page.set_description(_("Try searching with different terms"))
+        self.stack.add_named(self.status_page, "empty")
+
+        self.stack.set_visible_child_name("grid")
+
+        # Global key controller for Esc, Enter, etc.
+        key_ctrl = Gtk.EventControllerKey.new()
+        key_ctrl.connect("key-pressed", self.on_key_pressed)
+        self.add_controller(key_ctrl)
+
+        self.new_note_card: NewNoteCard | None = None
+        self.new_note_child: Gtk.FlowBoxChild | None = None
+
+    def on_shown(self):
+        """Called whenever the overview becomes the active view."""
+        self.populate()
+        self.search_entry.grab_focus()
+
+    def grab_search_focus(self):
+        self.search_entry.grab_focus()
+
+    def open_search(self, terms: str):
+        """Pre-fill search entry and trigger filtering."""
+        self.search_entry.set_text(terms)
+        self.search_entry.grab_focus()
+
+    def populate(self):
+        """Populate flow box with the '+ New Note' tile and current notes."""
+        # Clear existing children
+        while child := self.flow_box.get_first_child():
+            self.flow_box.remove(child)
+
+        # 1. Add '+ New Note' card
+        self.new_note_card = NewNoteCard(self)
+        self.flow_box.append(self.new_note_card)
+        self.new_note_child = cast(Gtk.FlowBoxChild, self.new_note_card.get_parent())
+
+        # 2. Get ordered note files
+        files = self._get_ordered_files()
+
+        # 3. Add note cards
+        for f in files:
+            entry = self.note_index.load(f)
+            if entry is None or entry.get("blank", False):
+                continue
+            title, preview = extract_note_preview(entry.get("content", ""))
+            is_pinned = self.parent_window.metadata.get(f.name, {}).get("pinned", False)
+            card = NoteCard(self, f, title, preview, is_pinned=is_pinned)
+            self.flow_box.append(card)
+
+        # Re-apply search filter if user already had text in search entry
+        current_text = self.search_entry.get_text().strip()
+        if current_text:
+            self._filter_notes(current_text)
+        else:
+            self.is_searching = False
+            self.stack.set_visible_child_name("grid")
+
+    def _get_ordered_files(self) -> list[Path]:
+        """Return existing markdown files respecting custom order and pinned notes."""
+        all_files = list(DATA_DIR.glob("*.md"))
+        custom_order = self.parent_window.metadata.get("note_order", [])
+
+        if custom_order and isinstance(custom_order, list):
+            order_dict = {name: idx for idx, name in enumerate(custom_order)}
+            # Files in custom_order come first in their saved order, unlisted files sorted by mtime
+            all_files.sort(
+                key=lambda f: (
+                    0 if f.name in order_dict else 1,
+                    order_dict.get(f.name, 0),
+                    -os.path.getmtime(f) if f.exists() else 0,
+                )
+            )
+        else:
+            # Pinned notes first, then sorted by mtime descending
+            def file_sort_key(f: Path):
+                pinned = self.parent_window.metadata.get(f.name, {}).get("pinned", False)
+                mtime = os.path.getmtime(f) if f.exists() else 0
+                return (0 if pinned else 1, -mtime)
+
+            all_files.sort(key=file_sort_key)
+
+        return all_files
+
+    def on_search_changed(self, entry: Gtk.SearchEntry):
+        if self._search_timeout_id:
+            GLib.source_remove(self._search_timeout_id)
+        text = entry.get_text()
+        self._search_timeout_id = GLib.timeout_add(150, self._on_search_timeout, text)
+
+    def _on_search_timeout(self, text: str) -> bool:
+        self._search_timeout_id = 0
+        self._filter_notes(text)
+        return False
+
+    def on_stop_search(self, entry: Gtk.SearchEntry):
+        if entry.get_text():
+            entry.set_text("")
+        else:
+            self.parent_window.switch_to_editor()
+
+    def _filter_notes(self, search_text: str):
+        query = search_text.strip().lower()
+        if not query:
+            self.is_searching = False
+            if self.new_note_child:
+                self.new_note_child.set_visible(True)
+
+            child = self.flow_box.get_first_child()
+            while child:
+                child.set_visible(True)
+                widget = child.get_child()
+                if isinstance(widget, NoteCard):
+                    widget.set_highlighted("")
+                child = child.get_next_sibling()
+
+            self.stack.set_visible_child_name("grid")
+            return
+
+        self.is_searching = True
+        if self.new_note_child:
+            self.new_note_child.set_visible(False)
+
+        terms = query.split()
+        match_count = 0
+
+        child = self.flow_box.get_first_child()
+        while child:
+            widget = child.get_child()
+            if isinstance(widget, NoteCard):
+                entry = self.note_index.load(widget.file_path)
+                if entry and match_all_terms(entry, terms):
+                    match_count += 1
+                    child.set_visible(True)
+
+                    # Generate matched snippet if present in body
+                    offset = first_match_offset(entry["content"], entry["low_content"], terms)
+                    snippet = None
+                    if offset != -1:
+                        snippet = build_snippet(entry["content"], query, offset)
+                    widget.set_highlighted(query, snippet)
+                else:
+                    child.set_visible(False)
+            child = child.get_next_sibling()
+
+        if match_count == 0:
+            self.stack.set_visible_child_name("empty")
+        else:
+            self.stack.set_visible_child_name("grid")
+
+    def on_child_activated(self, flow_box: Gtk.FlowBox, child: Gtk.FlowBoxChild):
+        widget = child.get_child()
+        if isinstance(widget, NewNoteCard):
+            self.parent_window.on_new_note()
+            self.parent_window.switch_to_editor()
+        elif isinstance(widget, NoteCard):
+            search_term = self.search_entry.get_text().strip()
+            self.parent_window.open_note_at_match(widget.file_path, match_term=search_term)
+            self.parent_window.switch_to_editor()
+
+    def on_card_reordered(self, source_path_str: str, target_path: Path):
+        source_path = Path(source_path_str)
+        if source_path == target_path:
+            return
+
+        source_child: Gtk.FlowBoxChild | None = None
+        target_child: Gtk.FlowBoxChild | None = None
+
+        child = self.flow_box.get_first_child()
+        while child:
+            w = child.get_child()
+            if isinstance(w, NoteCard):
+                if w.file_path == source_path:
+                    source_child = cast(Gtk.FlowBoxChild, child)
+                elif w.file_path == target_path:
+                    target_child = cast(Gtk.FlowBoxChild, child)
+            child = child.get_next_sibling()
+
+        if not source_child or not target_child:
+            return
+
+        target_idx = target_child.get_index()
+        self.flow_box.remove(source_child)
+        self.flow_box.insert(source_child, target_idx)
+
+        # Update metadata order and carousel
+        self._sync_order_from_flowbox()
+
+    def _sync_order_from_flowbox(self):
+        ordered_files = []
+        child = self.flow_box.get_first_child()
+        while child:
+            w = child.get_child()
+            if isinstance(w, NoteCard):
+                ordered_files.append(w.file_path.name)
+            child = child.get_next_sibling()
+
+        self.parent_window.metadata["note_order"] = ordered_files
+        self.parent_window.save_metadata()
+        self.parent_window.reorder_carousel_to_match_notes(ordered_files)
+
+    def get_first_visible_note_card(self) -> NoteCard | None:
+        child = self.flow_box.get_first_child()
+        while child:
+            if child.get_visible():
+                w = child.get_child()
+                if isinstance(w, NoteCard):
+                    return w
+            child = child.get_next_sibling()
+        return None
+
+    def on_key_pressed(self, controller: Gtk.EventControllerKey, keyval: int, keycode: int, state: Gdk.ModifierType) -> bool:
+        if keyval == Gdk.KEY_Escape:
+            if self.search_entry.get_text():
+                self.search_entry.set_text("")
+            else:
+                self.parent_window.switch_to_editor()
+            return True
+
+        if keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+            if self.search_entry.has_focus():
+                first_card = self.get_first_visible_note_card()
+                if first_card:
+                    self.parent_window.open_note_at_match(
+                        first_card.file_path, match_term=self.search_entry.get_text().strip()
+                    )
+                    self.parent_window.switch_to_editor()
+                    return True
+
+        return False

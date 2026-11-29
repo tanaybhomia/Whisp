@@ -6,11 +6,12 @@ import gettext
 import locale
 from pathlib import Path
 from typing import cast, Any, TYPE_CHECKING
-from gi.repository import Gtk, Adw, Gdk, Gio, GLib, Pango
+from gi.repository import Gtk, Adw, Gdk, Gio, GLib, Pango, GObject
 from whisp.config import config, DATA_DIR, TRASH_DIR
 from whisp.editor import NoteEditor
 from whisp.stats import tracker
 from whisp.search_popover import NoteSearchPopover, NoteListBoxRow
+from whisp.overview import NotesOverview
 from whisp.dialogs import (
     WhatsNewWindow,
     show_shortcuts_dialog,
@@ -198,34 +199,72 @@ class WhispWindow(Adw.ApplicationWindow):
         # Apply Libadwaita headerbar appearance
         self.toolbar_view.set_reveal_top_bars(not self.is_slate_mode)
         
+        # HeaderBar start stack (crossfades smoothly between note actions and back button)
+        self.header_start_stack = Gtk.Stack()
+        self.header_start_stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+        self.header_start_stack.set_transition_duration(200)
+
+        editor_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
         # Delete Note Button
-        del_btn = Gtk.Button(icon_name="user-trash-symbolic")
-        del_btn.set_action_name("win.delete-note")
-        del_btn.add_css_class("destructive-action")
-        self.header_bar.pack_start(del_btn)
+        self.del_btn = Gtk.Button(icon_name="user-trash-symbolic")
+        self.del_btn.set_action_name("win.delete-note")
+        self.del_btn.add_css_class("destructive-action")
+        editor_box.append(self.del_btn)
 
         # WYSIWYG Toggle Button
         self.wysiwyg_btn = Gtk.ToggleButton(icon_name="view-reveal-symbolic")
         self.wysiwyg_btn.set_tooltip_text("Toggle Live Formatting")
         self.wysiwyg_btn.set_active(config.get("wysiwyg_mode", False))
         self.wysiwyg_btn.connect("toggled", self.on_wysiwyg_toggled)
-        self.header_bar.pack_start(self.wysiwyg_btn)
+        editor_box.append(self.wysiwyg_btn)
 
         # Pin Note Button
         self.pin_btn = Gtk.ToggleButton(icon_name="io.github.tanaybhomia.Whisp-pin-symbolic")
         self.pin_btn.set_tooltip_text("Pin Note")
         self.pin_btn.connect("toggled", self.on_pin_note_toggled)
-        self.header_bar.pack_start(self.pin_btn)
+        editor_box.append(self.pin_btn)
+        self.header_start_stack.add_named(editor_box, "editor")
+
+        # Back Button for Overview
+        overview_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        self.back_btn = Gtk.Button(icon_name="go-previous-symbolic")
+        self.back_btn.set_tooltip_text(_("Back to Notes (Esc)"))
+        self.back_btn.connect("clicked", lambda b: self.switch_to_editor())
+        overview_box.append(self.back_btn)
+        self.header_start_stack.add_named(overview_box, "overview")
+
+        self.header_bar.pack_start(self.header_start_stack)
 
         # Search Toggle Button
-        self.search_btn = Gtk.MenuButton()
+        self.search_btn = Gtk.ToggleButton()
         self.search_btn.set_icon_name("system-search-symbolic")
+        self.search_btn.set_tooltip_text(_("Search Notes (Ctrl+F)"))
         self.header_bar.pack_end(self.search_btn)
 
-        self.popover = NoteSearchPopover(self)
-        self.search_entry = self.popover.search_entry
-        self.note_listbox = self.popover.note_listbox
-        self.search_btn.set_popover(self.popover)
+        # GNOME HIG Search Bar (slides down smoothly from under header bar)
+        self.search_bar = Gtk.SearchBar()
+        self.search_bar.set_key_capture_widget(self)
+
+        search_clamp = Adw.Clamp()
+        search_clamp.set_maximum_size(560)
+        search_clamp.set_tightening_threshold(380)
+
+        self.search_entry = Gtk.SearchEntry()
+        self.search_entry.set_placeholder_text(_("Search notes..."))
+        search_clamp.set_child(self.search_entry)
+        self.search_bar.set_child(search_clamp)
+        self.search_bar.connect_entry(self.search_entry)
+
+        # Bind search bar and search button bidirectionally
+        self.search_bar.bind_property(
+            "search-mode-enabled",
+            self.search_btn,
+            "active",
+            GObject.BindingFlags.BIDIRECTIONAL | GObject.BindingFlags.SYNC_CREATE,
+        )
+        self.search_bar.connect("notify::search-mode-enabled", self.on_search_mode_changed)
+
+        self.toolbar_view.add_top_bar(self.search_bar)
 
 
         # Hamburger menu
@@ -308,7 +347,20 @@ class WhispWindow(Adw.ApplicationWindow):
         self.carousel.set_allow_mouse_drag(False)  # Allow mouse text selection without swiping
         self.carousel.connect("page-changed", self.on_page_changed)
         self.carousel.connect("notify::position", self.on_carousel_position_notify)
-        self.toolbar_view.set_content(self.carousel)
+
+        # Overview
+        self.overview = NotesOverview(self, search_entry=self.search_entry)
+        self.note_listbox = None
+        self.popover = None
+
+        # Main View Stack (with smooth animated transition matching search bar slide)
+        self.view_stack = Gtk.Stack()
+        self.view_stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+        self.view_stack.set_transition_duration(250)
+        self.view_stack.add_named(self.carousel, "editor")
+        self.view_stack.add_named(self.overview, "overview")
+        self.view_stack.set_visible_child_name("editor")
+        self.toolbar_view.set_content(self.view_stack)
 
         # Wheel paging is reimplemented in on_carousel_scroll; touchpad is untouched.
         self.carousel.set_allow_scroll_wheel(False)
@@ -570,6 +622,16 @@ class WhispWindow(Adw.ApplicationWindow):
             active_files.append(f)
             
         max_notes = config.get("max_carousel_size", 10)
+        custom_order = self.metadata.get("note_order", [])
+        if custom_order and isinstance(custom_order, list):
+            order_dict = {name: idx for idx, name in enumerate(custom_order)}
+            active_files.sort(
+                key=lambda f: (
+                    0 if f.name in order_dict else 1,
+                    -order_dict.get(f.name, 0),
+                    os.path.getmtime(f) if f.exists() else 0,
+                )
+            )
         if max_notes > 0:
             recent_files = active_files[:max_notes]
         else:
@@ -900,8 +962,8 @@ class WhispWindow(Adw.ApplicationWindow):
                 self.wysiwyg_btn.set_active(is_wysiwyg)
                 self._ignore_wysiwyg_toggle = False
             
-            if self.popover.get_visible():
-                editor.set_search_highlight(self.search_entry.get_text())
+            if hasattr(self, "view_stack") and self.view_stack.get_visible_child_name() == "overview":
+                pass
             else:
                 GLib.idle_add(lambda: [editor.textview.grab_focus(), False][-1])
 
@@ -936,12 +998,69 @@ class WhispWindow(Adw.ApplicationWindow):
         if editor and getattr(editor, "is_autopaste_active", False):
             editor.sync_autopaste_from_clipboard()
 
+    def on_search_mode_changed(self, search_bar, param):
+        if search_bar.get_search_mode():
+            self.switch_to_overview()
+        else:
+            self.switch_to_editor()
+
+    def switch_to_overview(self):
+        if not self.search_bar.get_search_mode():
+            self.search_bar.set_search_mode(True)
+            return
+
+        self.header_start_stack.set_visible_child_name("overview")
+        if self.is_slate_mode:
+            self.toolbar_view.set_reveal_top_bars(True)
+        self.view_stack.set_visible_child_name("overview")
+        self.overview.on_shown()
+
+    def switch_to_editor(self):
+        if self.search_bar.get_search_mode():
+            self.search_bar.set_search_mode(False)
+            return
+
+        self.header_start_stack.set_visible_child_name("editor")
+        if self.is_slate_mode:
+            self.toolbar_view.set_reveal_top_bars(False)
+        self.view_stack.set_visible_child_name("editor")
+        editor = self.get_current_editor()
+        if editor:
+            editor.textview.grab_focus()
+
     def on_search_shortcut(self, action=None, param=None):
-        self.search_btn.set_active(True)
+        current_mode = self.search_bar.get_search_mode()
+        self.search_bar.set_search_mode(not current_mode)
 
     def open_search(self, terms):
-        """Open the in-app search popover, pre-filled with the given terms."""
-        self.popover.open_search(terms)
+        """Open the Notes Overview, pre-filled with the given terms."""
+        self.search_bar.set_search_mode(True)
+        self.overview.open_search(terms)
+
+    def reorder_carousel_to_match_notes(self, ordered_filenames: list[str]):
+        """Reorder carousel pages to match the specified order of filenames, keeping the trailing empty note."""
+        n_pages = self.carousel.get_n_pages()
+        if n_pages <= 1:
+            return
+
+        editor_map = {}
+        empty_editor = None
+        for i in range(n_pages):
+            page = cast(NoteEditor, self.carousel.get_nth_page(i))
+            if page.file_path:
+                editor_map[Path(page.file_path).name] = page
+            else:
+                empty_editor = page
+
+        curr_pos = 0
+        for fname in ordered_filenames:
+            if fname in editor_map:
+                ed = editor_map[fname]
+                self.carousel.reorder(ed, curr_pos)
+                curr_pos += 1
+
+        if empty_editor:
+            self.carousel.reorder(empty_editor, self.carousel.get_n_pages() - 1)
 
     def open_note_at_match(self, file_path, match_term="", match_index=None):
         target: NoteEditor | None = None
@@ -958,6 +1077,7 @@ class WhispWindow(Adw.ApplicationWindow):
         if match_index is not None and target:
             target.scroll_to_match(match_term, match_index)
 
+        self.switch_to_editor()
         self.update_title()
 
     def on_preferences(self, action=None, param=None):
@@ -1051,6 +1171,37 @@ class WhispWindow(Adw.ApplicationWindow):
             border: 2px solid @accent_bg_color;
             box-shadow: inset 0 0 0 2px @window_bg_color;
         }}
+        
+        .whisp-note-card {{
+            background-color: @card_bg_color;
+            border: 1px solid @borders;
+            border-radius: 12px;
+            padding: 14px 16px;
+            transition: background-color 150ms ease, border-color 150ms ease;
+        }}
+        .whisp-note-card:hover {{
+            background-color: @card_hover_bg_color;
+            border-color: @accent_color;
+        }}
+        .whisp-note-card.drop-hover {{
+            border-color: @accent_color;
+            outline: 2px solid @accent_color;
+            outline-offset: 2px;
+        }}
+        .whisp-note-card.is-dragging {{
+            opacity: 0.35;
+        }}
+        .whisp-new-note-card {{
+            border: 2px dashed @borders;
+            border-radius: 12px;
+            padding: 14px 16px;
+            background-color: transparent;
+            transition: background-color 150ms ease, border-color 150ms ease;
+        }}
+        .whisp-new-note-card:hover {{
+            border-color: @accent_color;
+            background-color: @card_hover_bg_color;
+        }}
         """
         try:
             self.css_provider.load_from_data(custom_css.encode('utf-8'))
@@ -1074,11 +1225,11 @@ class WhispWindow(Adw.ApplicationWindow):
         self.toast_overlay.add_toast(self._slate_toast)
     def on_mouse_motion(self, controller, x, y):
         if self.is_slate_mode:
-            search_popover_open = hasattr(self, "popover") and self.popover and self.popover.get_visible()
+            is_overview_open = hasattr(self, "search_bar") and self.search_bar and self.search_bar.get_search_mode()
             menu_popover = self.menu_button.get_popover() if hasattr(self, "menu_button") and self.menu_button else None
             menu_popover_open = menu_popover and menu_popover.get_visible()
             
-            if search_popover_open or menu_popover_open:
+            if is_overview_open or menu_popover_open:
                 self.toolbar_view.set_reveal_top_bars(True)
                 return
 

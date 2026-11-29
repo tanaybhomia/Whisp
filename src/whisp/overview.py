@@ -77,7 +77,6 @@ class NewNoteCard(Gtk.Box):
     def __init__(self, overview: "NotesOverview"):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self.overview = overview
-        self.add_css_class("card")
         self.add_css_class("activatable")
         self.add_css_class("whisp-new-note-card")
         self.set_size_request(130, 115)
@@ -239,6 +238,7 @@ class NotesOverview(Gtk.Box):
 
     def __init__(self, parent_window: "WhispWindow", search_entry: Gtk.SearchEntry | None = None):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        self.add_css_class("whisp-overview-view")
         self.parent_window = parent_window
         self.note_index = NoteIndex()
         self.is_searching = False
@@ -281,8 +281,8 @@ class NotesOverview(Gtk.Box):
         self.flow_box.set_selection_mode(Gtk.SelectionMode.NONE)
         self.flow_box.set_valign(Gtk.Align.START)
         self.flow_box.set_halign(Gtk.Align.FILL)
-        self.flow_box.set_column_spacing(12)
-        self.flow_box.set_row_spacing(12)
+        self.flow_box.set_column_spacing(8)
+        self.flow_box.set_row_spacing(8)
         self.flow_box.set_min_children_per_line(1)
         self.flow_box.set_max_children_per_line(4)
         self.flow_box.set_homogeneous(True)

@@ -1174,10 +1174,15 @@ class WhispWindow(Adw.ApplicationWindow):
             box-shadow: inset 0 0 0 2px @window_bg_color;
         }}
 
+        .whisp-overview-view {{
+            background-color: @window_bg_color;
+        }}
+
         flowbox > flowboxchild {{
-            padding: 0;
+            padding: 4px;
             margin: 0;
-            border-radius: 12px;
+            border-radius: 16px;
+            background: none;
         }}
         flowbox > flowboxchild:focus {{
             outline: none;
@@ -1185,38 +1190,40 @@ class WhispWindow(Adw.ApplicationWindow):
         
         .whisp-note-card {{
             background-color: @card_bg_color;
-            border: 1px solid @borders;
+            border: none;
             border-radius: 12px;
             padding: 12px 14px;
-            transition: background-color 150ms ease, border-color 150ms ease;
+            box-shadow: 0 0 0 1px alpha(currentColor, 0.07),
+                        0 1px 3px rgba(0, 0, 0, 0.06),
+                        0 3px 9px rgba(0, 0, 0, 0.08);
+            outline: 2px solid transparent;
+            outline-offset: 0;
+            transition: outline-color 150ms ease, box-shadow 150ms ease;
         }}
         .whisp-note-card:hover {{
-            background-color: @card_hover_bg_color;
-            border-color: @accent_color;
+            outline-color: @accent_color;
         }}
         .whisp-note-card.active-note {{
-            border-color: @accent_color;
-            outline: 2px solid @accent_color;
+            outline-color: @accent_color;
             outline-offset: 1px;
         }}
         .whisp-note-card.drop-hover {{
-            border-color: @accent_color;
-            outline: 2px solid @accent_color;
+            outline-color: @accent_color;
             outline-offset: 2px;
         }}
         .whisp-note-card.is-dragging {{
             opacity: 0.35;
+            box-shadow: none;
         }}
         .whisp-new-note-card {{
-            border: 2px dashed @borders;
+            border: 2px dashed alpha(currentColor, 0.22);
             border-radius: 12px;
             padding: 12px 14px;
             background-color: transparent;
-            transition: background-color 150ms ease, border-color 150ms ease;
+            transition: border-color 150ms ease;
         }}
         .whisp-new-note-card:hover {{
             border-color: @accent_color;
-            background-color: @card_hover_bg_color;
         }}
         """
         try:

@@ -1,7 +1,7 @@
 import os
 import re
 from pathlib import Path
-from typing import cast, Any, TYPE_CHECKING
+from typing import cast, TYPE_CHECKING
 import gettext
 
 import gi
@@ -10,7 +10,12 @@ gi.require_version("Adw", "1")
 from gi.repository import Gtk, Adw, Gdk, GLib, Pango, GObject
 
 from whisp.config import DATA_DIR
-from whisp.notes import NoteIndex, match_all_terms, first_match_offset
+from whisp.notes import (
+    NoteIndex,
+    match_all_terms,
+    first_match_offset,
+    build_snippet,
+)
 
 _ = gettext.gettext
 
@@ -169,7 +174,8 @@ class NoteCard(Gtk.Box):
         def on_prepare(source, x, y):
             if self.overview.is_searching:
                 return None
-            return Gdk.ContentProvider.new_for_value(str(self.file_path))
+            val = GObject.Value(str, str(self.file_path))
+            return Gdk.ContentProvider.new_for_value(val)
 
         def on_drag_begin(source, drag):
             self.add_css_class("is-dragging")
@@ -304,7 +310,8 @@ class NotesOverview(Gtk.Box):
         # 1. Add '+ New Note' card
         self.new_note_card = NewNoteCard(self)
         self.flow_box.append(self.new_note_card)
-        self.new_note_child = cast(Gtk.FlowBoxChild, self.new_note_card.get_parent())
+        parent = self.new_note_card.get_parent()
+        self.new_note_child = cast(Gtk.FlowBoxChild, parent) if isinstance(parent, Gtk.FlowBoxChild) else None
 
         # 2. Get ordered note files
         files = self._get_ordered_files()
@@ -380,9 +387,10 @@ class NotesOverview(Gtk.Box):
             child = self.flow_box.get_first_child()
             while child:
                 child.set_visible(True)
-                widget = child.get_child()
-                if isinstance(widget, NoteCard):
-                    widget.set_highlighted("")
+                if isinstance(child, Gtk.FlowBoxChild):
+                    widget = child.get_child()
+                    if isinstance(widget, NoteCard):
+                        widget.set_highlighted("")
                 child = child.get_next_sibling()
 
             self.stack.set_visible_child_name("grid")
@@ -397,21 +405,22 @@ class NotesOverview(Gtk.Box):
 
         child = self.flow_box.get_first_child()
         while child:
-            widget = child.get_child()
-            if isinstance(widget, NoteCard):
-                entry = self.note_index.load(widget.file_path)
-                if entry and match_all_terms(entry, terms):
-                    match_count += 1
-                    child.set_visible(True)
+            if isinstance(child, Gtk.FlowBoxChild):
+                widget = child.get_child()
+                if isinstance(widget, NoteCard):
+                    entry = self.note_index.load(widget.file_path)
+                    if entry and match_all_terms(entry, terms):
+                        match_count += 1
+                        child.set_visible(True)
 
-                    # Generate matched snippet if present in body
-                    offset = first_match_offset(entry["content"], entry["low_content"], terms)
-                    snippet = None
-                    if offset != -1:
-                        snippet = build_snippet(entry["content"], query, offset)
-                    widget.set_highlighted(query, snippet)
-                else:
-                    child.set_visible(False)
+                        # Generate matched snippet if present in body
+                        offset = first_match_offset(entry["content"], entry["low_content"], terms)
+                        snippet = None
+                        if offset != -1:
+                            snippet = build_snippet(entry["content"], query, offset)
+                        widget.set_highlighted(query, snippet)
+                    else:
+                        child.set_visible(False)
             child = child.get_next_sibling()
 
         if match_count == 0:
@@ -439,15 +448,16 @@ class NotesOverview(Gtk.Box):
 
         child = self.flow_box.get_first_child()
         while child:
-            w = child.get_child()
-            if isinstance(w, NoteCard):
-                if w.file_path == source_path:
-                    source_child = cast(Gtk.FlowBoxChild, child)
-                elif w.file_path == target_path:
-                    target_child = cast(Gtk.FlowBoxChild, child)
+            if isinstance(child, Gtk.FlowBoxChild):
+                w = child.get_child()
+                if isinstance(w, NoteCard):
+                    if w.file_path == source_path:
+                        source_child = child
+                    elif w.file_path == target_path:
+                        target_child = child
             child = child.get_next_sibling()
 
-        if not source_child or not target_child:
+        if source_child is None or target_child is None:
             return
 
         target_idx = target_child.get_index()
@@ -461,9 +471,10 @@ class NotesOverview(Gtk.Box):
         ordered_files = []
         child = self.flow_box.get_first_child()
         while child:
-            w = child.get_child()
-            if isinstance(w, NoteCard):
-                ordered_files.append(w.file_path.name)
+            if isinstance(child, Gtk.FlowBoxChild):
+                w = child.get_child()
+                if isinstance(w, NoteCard):
+                    ordered_files.append(w.file_path.name)
             child = child.get_next_sibling()
 
         self.parent_window.metadata["note_order"] = ordered_files
@@ -473,7 +484,7 @@ class NotesOverview(Gtk.Box):
     def get_first_visible_note_card(self) -> NoteCard | None:
         child = self.flow_box.get_first_child()
         while child:
-            if child.get_visible():
+            if child.get_visible() and isinstance(child, Gtk.FlowBoxChild):
                 w = child.get_child()
                 if isinstance(w, NoteCard):
                     return w

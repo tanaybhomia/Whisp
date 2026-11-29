@@ -244,9 +244,14 @@ class NotesOverview(Gtk.Box):
         self.is_searching = False
         self._search_timeout_id = 0
 
-        self.search_entry = search_entry or getattr(parent_window, "search_entry", None)
-        if self.search_entry is None:
-            self.search_entry = Gtk.SearchEntry()
+        if search_entry is not None:
+            resolved_search_entry = search_entry
+        elif hasattr(parent_window, "search_entry") and isinstance(parent_window.search_entry, Gtk.SearchEntry):
+            resolved_search_entry = parent_window.search_entry
+        else:
+            resolved_search_entry = Gtk.SearchEntry()
+
+        self.search_entry: Gtk.SearchEntry = resolved_search_entry
         self.search_entry.connect("search-changed", self.on_search_changed)
         self.search_entry.connect("stop-search", self.on_stop_search)
 

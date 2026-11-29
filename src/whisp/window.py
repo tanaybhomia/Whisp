@@ -180,6 +180,10 @@ class WhispWindow(Adw.ApplicationWindow):
         slate_mode_action.connect("activate", self.on_slate_mode_toggle)
         self.add_action(slate_mode_action)
 
+        toggle_cb_action = Gio.SimpleAction.new("toggle-checkbox", None)
+        toggle_cb_action.connect("activate", self.on_toggle_checkbox)
+        self.add_action(toggle_cb_action)
+
         toggle_action = Gio.SimpleAction.new("toggle-visibility", None)
         toggle_action.connect("activate", lambda a, p: self.toggle_visibility())
         self.add_action(toggle_action)
@@ -801,6 +805,11 @@ class WhispWindow(Adw.ApplicationWindow):
             text = editor.buffer.get_text(start, end, True)
             editor.textview.get_clipboard().set(text)
             self.toast_overlay.add_toast(Adw.Toast.new(_("Note Copied")))
+
+    def on_toggle_checkbox(self, action=None, param=None):
+        editor = self.get_current_editor()
+        if editor and hasattr(editor, "toggle_checkbox"):
+            editor.toggle_checkbox()
 
     def on_bump_note(self, action=None, param=None):
         editor = self.get_current_editor()

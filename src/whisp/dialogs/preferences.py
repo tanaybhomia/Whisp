@@ -325,6 +325,7 @@ class PreferencesDialog(Adw.PreferencesDialog):
                 "win.quit": _("Quit Application")
             },
             _("Note Management"): {
+                "win.toggle-checkbox": _("Toggle Checkbox"),
                 "win.delete-note": _("Delete Note"),
                 "win.undo-delete": _("Undo Delete"),
                 "win.pin-note": _("Pin Note"),

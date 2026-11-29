@@ -524,9 +524,6 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
             elif keyval == Gdk.KEY_u or keyval == Gdk.KEY_U:
                 self.wrap_text("_", "_", "underline")
                 return True
-            elif keyval == Gdk.KEY_s or keyval == Gdk.KEY_S:
-                self.toggle_checkbox()
-                return True
                 
         if keyval == Gdk.KEY_bracketright:
             insert_mark = self.buffer.get_insert()

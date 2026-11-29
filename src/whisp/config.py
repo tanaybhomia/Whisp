@@ -37,6 +37,7 @@ class Config:
         "win.bump-note": ["<Ctrl><Shift>b"],
         "win.export-note": ["<Ctrl><Shift>s"],
         "win.slate-mode": ["<Alt>s", "F11"],
+        "win.toggle-checkbox": ["<Ctrl>s"],
         "win.quit": ["<Ctrl>q"]
     }
 
@@ -90,6 +91,13 @@ class Config:
                         
                 self.config_data.update(loaded_config)
                 
+                # Ensure all default shortcuts exist in loaded config
+                if "shortcuts" in self.config_data and isinstance(self.config_data["shortcuts"], dict):
+                    for action, default_accel in self.DEFAULT_SHORTCUTS.items():
+                        if action not in self.config_data["shortcuts"]:
+                            self.config_data["shortcuts"][action] = default_accel.copy()
+                            migrated = True
+
                 if migrated:
                     self.save_state()
                     self.save_config()

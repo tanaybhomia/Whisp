@@ -133,7 +133,7 @@ SHORTCUTS_XML = """
         <child>
           <object class="AdwShortcutsItem">
             <property name="title">Toggle Checkbox</property>
-            <property name="accelerator">&lt;Primary&gt;s</property>
+            <property name="action-name">win.toggle-checkbox</property>
           </object>
         </child>
         <child>

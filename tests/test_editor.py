@@ -513,23 +513,27 @@ class TestEditor(unittest.TestCase):
         int_path = DATA_DIR / "temp_empty_test_note.md"
         int_path.write_text("", encoding="utf-8")
 
-        mock_window = MagicMock()
-        mock_window.carousel = MagicMock()
-        ext_editor = NoteEditor(file_path=ext_path)
-        int_editor = NoteEditor(file_path=int_path)
-        mock_window.carousel.get_n_pages.return_value = 3
-        mock_window.carousel.get_nth_page.side_effect = lambda idx: ext_editor if idx == 1 else int_editor
+        try:
+            mock_window = MagicMock()
+            mock_window.carousel = MagicMock()
+            ext_editor = NoteEditor(file_path=ext_path)
+            int_editor = NoteEditor(file_path=int_path)
+            # Indices: 0 (active), 1 (ext_editor), 2 (int_editor), 3 (trailing empty note)
+            mock_window.carousel.get_n_pages.return_value = 4
+            mock_window.carousel.get_nth_page.side_effect = lambda idx: ext_editor if idx == 1 else int_editor
 
-        from whisp.window import WhispWindow
-        WhispWindow.cleanup_abandoned_empty_notes(mock_window, 0)
+            from whisp.window import WhispWindow
+            WhispWindow.cleanup_abandoned_empty_notes(mock_window, 0)
 
-        # External file must NOT be unlinked
-        self.assertTrue(ext_path.exists(), "External .txt file should never be unlinked by cleanup")
-        # Internal file must be unlinked
-        self.assertFalse(int_path.exists(), "Internal note in DATA_DIR should be unlinked when empty")
-
-        if ext_path.exists():
-            ext_path.unlink()
+            # External file must NOT be unlinked
+            self.assertTrue(ext_path.exists(), "External .txt file should never be unlinked by cleanup")
+            # Internal file must be unlinked
+            self.assertFalse(int_path.exists(), "Internal note in DATA_DIR should be unlinked when empty")
+        finally:
+            if ext_path.exists():
+                ext_path.unlink()
+            if int_path.exists():
+                int_path.unlink()
 
 
 if __name__ == "__main__":

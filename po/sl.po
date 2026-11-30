@@ -8,8 +8,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: whisp main\n"
 "Report-Msgid-Bugs-To: https://github.com/tanaybhomia/Whisp/issues\n"
-"POT-Creation-Date: 2026-11-29 13:12+0000\n"
-"PO-Revision-Date: 2026-11-29 22:57+0100\n"
+"POT-Creation-Date: 2026-11-30 13:37+0000\n"
+"PO-Revision-Date: 2026-11-30 17:35+0100\n"
 "Last-Translator: Martin Srebotnjak <miles@filmsi.net>\n"
 "Language-Team: Slovenian GNOME Translation Team <gnome-si@googlegroups.com>\n"
 "Language: sl\n"
@@ -64,92 +64,117 @@ msgstr "Prevedi"
 msgid "Donate"
 msgstr "Doniraj"
 
-#: src/whisp/dialogs/export.py:19 src/whisp/dialogs/preferences.py:334
-#: src/whisp/window.py:285
+#: src/whisp/dialogs/export.py:147 src/whisp/dialogs/preferences.py:336
+#: src/whisp/window.py:264
 msgid "Export Note"
 msgstr "Izvozi zapisek"
 
-#: src/whisp/dialogs/export.py:38
+#: src/whisp/dialogs/export.py:157
 msgid "Markdown File"
 msgstr "Datoteka Markdown"
 
-#: src/whisp/dialogs/export.py:57
+#: src/whisp/dialogs/export.py:175
 msgid "Note exported successfully"
 msgstr "Beležka je bilo uspešno izvoženo"
 
+#: src/whisp/dialogs/export.py:194
+msgid "No notes to export"
+msgstr "Ni zapiskov za izvoz"
+
+#: src/whisp/dialogs/export.py:198 src/whisp/dialogs/preferences.py:410
+msgid "Export All Notes"
+msgstr "Izvozi vse zapiske"
+
+#: src/whisp/dialogs/export.py:203
+msgid "ZIP Archive"
+msgstr "Arhiv ZIP"
+
+#: src/whisp/dialogs/export.py:222
+#, python-brace-format
+msgid "Exported {count} note"
+msgid_plural "Exported {count} notes"
+msgstr[0] "Izvoženih {count} zapiskov"
+msgstr[1] "Izvožen {count} zapisek"
+msgstr[2] "Izvožena {count} zapiska"
+msgstr[3] "Izvoženi {count} zapiski"
+
+#: src/whisp/dialogs/export.py:230 src/whisp/dialogs/export.py:233
+msgid "Failed to export notes"
+msgstr "Zapiskov ni bilo možno izvoziti"
+
 #. --- Appearance Page ---
-#: src/whisp/dialogs/preferences.py:52
+#: src/whisp/dialogs/preferences.py:53
 msgid "Appearance"
 msgstr "Videz"
 
 #. Appearance Group
-#: src/whisp/dialogs/preferences.py:55
+#: src/whisp/dialogs/preferences.py:56
 msgid "Text"
 msgstr "Besedilo"
 
-#: src/whisp/dialogs/preferences.py:56
+#: src/whisp/dialogs/preferences.py:57
 msgid "Editor Font"
 msgstr "Pisava urejevalnika"
 
-#: src/whisp/dialogs/preferences.py:74
+#: src/whisp/dialogs/preferences.py:75
 msgid "System Default"
 msgstr "Privzeta sistemska"
 
 #. Theme Snippets Group
-#: src/whisp/dialogs/preferences.py:94
+#: src/whisp/dialogs/preferences.py:95
 msgid "Paper Theme"
 msgstr "Papirna tema"
 
 #. Line Spacing
-#: src/whisp/dialogs/preferences.py:124
+#: src/whisp/dialogs/preferences.py:125
 msgid "Line Spacing"
 msgstr "Razmik med vrsticami"
 
 #. --- Behavior Page ---
-#: src/whisp/dialogs/preferences.py:144
+#: src/whisp/dialogs/preferences.py:145
 msgid "Behavior"
 msgstr "Vedenje"
 
 #. Behavior Group
-#: src/whisp/dialogs/preferences.py:147
+#: src/whisp/dialogs/preferences.py:148
 msgid "Workflow"
 msgstr "Potek dela"
 
-#: src/whisp/dialogs/preferences.py:150
+#: src/whisp/dialogs/preferences.py:151
 msgid "WYSIWYG Scope"
 msgstr "Doseg WYSIWYG"
 
-#: src/whisp/dialogs/preferences.py:151
+#: src/whisp/dialogs/preferences.py:152
 msgid "Apply Live Formatting globally to all notes, or remember it per note."
 msgstr ""
 "Oblikovanje v realnem času uporabi za vse zapiske hkrati ali ga shrani "
 "posebej za vsak zapisek."
 
-#: src/whisp/dialogs/preferences.py:153
+#: src/whisp/dialogs/preferences.py:154
 msgid "Global"
 msgstr "Globalno"
 
-#: src/whisp/dialogs/preferences.py:153
+#: src/whisp/dialogs/preferences.py:154
 msgid "Per Note"
 msgstr "Na zapisek"
 
-#: src/whisp/dialogs/preferences.py:165
+#: src/whisp/dialogs/preferences.py:166
 msgid "Startup Behavior"
 msgstr "Vedenje ob zagonu"
 
-#: src/whisp/dialogs/preferences.py:166
+#: src/whisp/dialogs/preferences.py:167
 msgid "Restore last active note"
 msgstr "Obnovi zadnji dejavni zapisek"
 
-#: src/whisp/dialogs/preferences.py:166
+#: src/whisp/dialogs/preferences.py:167
 msgid "Start with empty note"
 msgstr "Začni s praznim zapiskom"
 
-#: src/whisp/dialogs/preferences.py:179
+#: src/whisp/dialogs/preferences.py:180
 msgid "Auto-Archive Inactive Notes"
 msgstr "Samodejno arhiviraj nedejavne zapiske"
 
-#: src/whisp/dialogs/preferences.py:180
+#: src/whisp/dialogs/preferences.py:181
 msgid ""
 "Notes are not deleted. They are simply hidden from the app to reduce "
 "clutter, but remain fully searchable via Ctrl+F."
@@ -157,27 +182,27 @@ msgstr ""
 "Zapiski se ne izbrišejo. V programu so le skriti, da se zmanjša nered, "
 "vendar jih je še vedno mogoče v celoti iskati s kombinacijo tipk krmilka+F."
 
-#: src/whisp/dialogs/preferences.py:182
+#: src/whisp/dialogs/preferences.py:183
 msgid "Never"
 msgstr "Nikoli"
 
-#: src/whisp/dialogs/preferences.py:182
+#: src/whisp/dialogs/preferences.py:183
 msgid "1 Week"
 msgstr "1 teden"
 
-#: src/whisp/dialogs/preferences.py:182
+#: src/whisp/dialogs/preferences.py:183
 msgid "1 Month"
 msgstr "1 mesec"
 
-#: src/whisp/dialogs/preferences.py:182
+#: src/whisp/dialogs/preferences.py:183
 msgid "1 Year"
 msgstr "1 leto"
 
-#: src/whisp/dialogs/preferences.py:201
+#: src/whisp/dialogs/preferences.py:202
 msgid "Max Carousel Size"
 msgstr "Največja velikost vrtiljaka"
 
-#: src/whisp/dialogs/preferences.py:202
+#: src/whisp/dialogs/preferences.py:203
 msgid ""
 "Limit the number of notes loaded into the swipable carousel. Older notes "
 "remain fully searchable."
@@ -185,212 +210,235 @@ msgstr ""
 "Omejite število zapiskov, naloženih v drsni vrtiljak. Po starejših zapiskih "
 "lahko še vedno iščete."
 
-#: src/whisp/dialogs/preferences.py:204
+#: src/whisp/dialogs/preferences.py:205
 msgid "10 Notes"
 msgstr "10 zapiskov"
 
-#: src/whisp/dialogs/preferences.py:204
+#: src/whisp/dialogs/preferences.py:205
 msgid "25 Notes"
 msgstr "25 zapiskov"
 
-#: src/whisp/dialogs/preferences.py:204
+#: src/whisp/dialogs/preferences.py:205
 msgid "50 Notes"
 msgstr "50 zapiskov"
 
-#: src/whisp/dialogs/preferences.py:204
+#: src/whisp/dialogs/preferences.py:205
 msgid "Unlimited"
 msgstr "Neomejeno"
 
-#: src/whisp/dialogs/preferences.py:223
+#: src/whisp/dialogs/preferences.py:224
 msgid "Confirm Before Deleting"
 msgstr "Potrdi pred brisanjem"
 
-#: src/whisp/dialogs/preferences.py:224
+#: src/whisp/dialogs/preferences.py:225
 msgid "Ask for confirmation when deleting a note"
 msgstr "Vprašaj za potrditev ob brisanju zapiska"
 
-#: src/whisp/dialogs/preferences.py:235
+#: src/whisp/dialogs/preferences.py:236
 msgid "Show Command Confirmations"
 msgstr "Pokaži potrditve ukazov"
 
-#: src/whisp/dialogs/preferences.py:236
+#: src/whisp/dialogs/preferences.py:237
 msgid ""
 "Display a small confirmation message when you use a text manipulation command"
 msgstr ""
 "Prikaži majhno potrditveno sporočilo, ko se uporabi ukaz za obravnavo "
 "besedila"
 
-#: src/whisp/dialogs/preferences.py:251
+#: src/whisp/dialogs/preferences.py:252
 msgid "Enable Slate Mode on Startup"
 msgstr "Omogoči način klape ob zagonu"
 
-#: src/whisp/dialogs/preferences.py:252
+#: src/whisp/dialogs/preferences.py:253
 msgid "Always launch Whisp directly into Slate Mode"
 msgstr "Vedno zaženi Snopič neposredno v načinu klape"
 
 #. --- Running Group ---
-#: src/whisp/dialogs/preferences.py:269
+#: src/whisp/dialogs/preferences.py:270
 msgid "Running"
 msgstr "V teku"
 
-#: src/whisp/dialogs/preferences.py:272
+#: src/whisp/dialogs/preferences.py:273
 msgid "Keep Running in Background"
 msgstr "Še naprej izvajaj v ozadju"
 
-#: src/whisp/dialogs/preferences.py:273
+#: src/whisp/dialogs/preferences.py:274
 msgid "Hides the application when closed instead of terminating"
 msgstr "Skrije program ob zaprtju namesto ustavitve"
 
-#: src/whisp/dialogs/preferences.py:284
+#: src/whisp/dialogs/preferences.py:285
 msgid "Run on Startup"
 msgstr "Zaženi ob zagonu"
 
-#: src/whisp/dialogs/preferences.py:285
+#: src/whisp/dialogs/preferences.py:286
 msgid "Automatically launch the application when you log in"
 msgstr "Program zaženi samodejno ob prijavi uporabnika v sistem"
 
-#: src/whisp/dialogs/preferences.py:296
+#: src/whisp/dialogs/preferences.py:297
 msgid "Start Hidden"
 msgstr "Zaženi skrito"
 
-#: src/whisp/dialogs/preferences.py:297
+#: src/whisp/dialogs/preferences.py:298
 msgid "Launch in the background without opening a window"
 msgstr "Zaženi v ozadju brez odpiranja oken"
 
 #. --- Shortcuts Page ---
-#: src/whisp/dialogs/preferences.py:312
+#: src/whisp/dialogs/preferences.py:313
 msgid "Shortcuts"
 msgstr "Tipkovne bližnjice"
 
-#: src/whisp/dialogs/preferences.py:319
+#: src/whisp/dialogs/preferences.py:320
 msgid "Application"
 msgstr "Program"
 
-#: src/whisp/dialogs/preferences.py:320
+#: src/whisp/dialogs/preferences.py:321 src/whisp/overview.py:25
+#: src/whisp/overview.py:230 src/whisp/overview.py:232
+#: src/whisp/overview.py:313 src/whisp/overview.py:315
 msgid "New Note"
 msgstr "Nov zapisek"
 
-#: src/whisp/dialogs/preferences.py:321
+#: src/whisp/dialogs/preferences.py:322
 msgid "Search Notes"
 msgstr "Išči po zapiskih"
 
-#: src/whisp/dialogs/preferences.py:322 src/whisp/window.py:290
+#: src/whisp/dialogs/preferences.py:323 src/whisp/window.py:263
+msgid "Find in Current Note"
+msgstr "Najdi v trenutnem zapisku"
+
+#: src/whisp/dialogs/preferences.py:324 src/whisp/window.py:269
 msgid "Preferences"
 msgstr "Nastavitve"
 
-#: src/whisp/dialogs/preferences.py:323
+#: src/whisp/dialogs/preferences.py:325
 msgid "Show Shortcuts"
 msgstr "Pokaži tipkovne bližnjice‫"
 
-#: src/whisp/dialogs/preferences.py:324
+#: src/whisp/dialogs/preferences.py:326
 msgid "Toggle Slate Mode"
 msgstr "Preklopi način klape"
 
-#: src/whisp/dialogs/preferences.py:325
+#: src/whisp/dialogs/preferences.py:327
 msgid "Quit Application"
 msgstr "Izhod iz programa"
 
-#: src/whisp/dialogs/preferences.py:327
+#: src/whisp/dialogs/preferences.py:329
 msgid "Note Management"
 msgstr "Upravljanje zapiskov"
 
-#: src/whisp/dialogs/preferences.py:328
+#: src/whisp/dialogs/preferences.py:330
 msgid "Toggle Checkbox"
 msgstr "Preklopi potrditveno polje"
 
-#: src/whisp/dialogs/preferences.py:329
+#: src/whisp/dialogs/preferences.py:331
 msgid "Delete Note"
 msgstr "Izbriši zapisek"
 
-#: src/whisp/dialogs/preferences.py:330
+#: src/whisp/dialogs/preferences.py:332
 msgid "Undo Delete"
 msgstr "Razveljavi brisanje"
 
-#: src/whisp/dialogs/preferences.py:331
+#: src/whisp/dialogs/preferences.py:333
 msgid "Pin Note"
 msgstr "Pripni zapisek"
 
-#: src/whisp/dialogs/preferences.py:332
+#: src/whisp/dialogs/preferences.py:334
 msgid "Move Note to Front"
 msgstr "Premakni zapisek v ospredje"
 
-#: src/whisp/dialogs/preferences.py:333
+#: src/whisp/dialogs/preferences.py:335
 msgid "Copy Note"
 msgstr "Kopiraj zapisek"
 
-#: src/whisp/dialogs/preferences.py:335
+#: src/whisp/dialogs/preferences.py:337
 msgid "Toggle WYSIWYG"
 msgstr "Preklopi WYSIWYG"
 
-#: src/whisp/dialogs/preferences.py:337
+#: src/whisp/dialogs/preferences.py:339
 msgid "Navigation"
 msgstr "Krmarjenje"
 
-#: src/whisp/dialogs/preferences.py:338
+#: src/whisp/dialogs/preferences.py:340
 msgid "Previous Note"
 msgstr "Prejšnji zapisek"
 
-#: src/whisp/dialogs/preferences.py:339
+#: src/whisp/dialogs/preferences.py:341
 msgid "Next Note"
 msgstr "Naslednji zapisek"
 
-#: src/whisp/dialogs/preferences.py:340
+#: src/whisp/dialogs/preferences.py:342
 msgid "First Note"
 msgstr "Prvi zapisek"
 
-#: src/whisp/dialogs/preferences.py:341
+#: src/whisp/dialogs/preferences.py:343
 msgid "Last Note"
 msgstr "Zadnji zapisek"
 
-#: src/whisp/dialogs/preferences.py:355
+#: src/whisp/dialogs/preferences.py:357
 msgid "Disabled"
 msgstr "Onemogočene"
 
-#: src/whisp/dialogs/preferences.py:366 src/whisp/dialogs/preferences.py:392
+#: src/whisp/dialogs/preferences.py:368 src/whisp/dialogs/preferences.py:394
 msgid "Reset to Default"
 msgstr "Ponastavi na privzeto"
 
 #. --- Storage Page ---
-#: src/whisp/dialogs/preferences.py:383
+#: src/whisp/dialogs/preferences.py:385
 msgid "Storage"
 msgstr "Shramba"
 
-#: src/whisp/dialogs/preferences.py:384
+#: src/whisp/dialogs/preferences.py:386
 msgid "Data Location"
 msgstr "Kraj podatkov"
 
-#: src/whisp/dialogs/preferences.py:386
+#: src/whisp/dialogs/preferences.py:388
 msgid "Notes Directory"
 msgstr "Mapa zapiskov"
 
-#: src/whisp/dialogs/preferences.py:396
+#: src/whisp/dialogs/preferences.py:398
 msgid "Change…"
 msgstr "Spremeni …"
 
-#: src/whisp/dialogs/preferences.py:552
+#: src/whisp/dialogs/preferences.py:408
+msgid "Export"
+msgstr "Izvozi"
+
+#: src/whisp/dialogs/preferences.py:411
+msgid ""
+"Save all current notes as a ZIP archive, with pinned notes in a separate "
+"folder"
+msgstr ""
+"Shrani vse trenutne zapiske kot arhiv ZIP, pri čemer naj bodo pripeti "
+"zapiski v ločeni mapi"
+
+#: src/whisp/dialogs/preferences.py:413
+msgid "Export…"
+msgstr "Izvozi ..."
+
+#: src/whisp/dialogs/preferences.py:567
 msgid "Set Shortcut"
 msgstr "Določi tipkovno bližnjico"
 
-#: src/whisp/dialogs/preferences.py:553
+#: src/whisp/dialogs/preferences.py:568
 #, python-brace-format
 msgid "Recording Shortcut for <b>{}</b>"
 msgstr "Snemanje bližnjica za <b>{}</b>"
 
-#: src/whisp/dialogs/preferences.py:562
+#: src/whisp/dialogs/preferences.py:577
 msgid "<span foreground='gray' size='small'>press backspace to disable</span>"
 msgstr ""
 "<span foreground='gray' size='small'>pritisnite vračalko za onemogočanje</"
 "span>"
 
-#: src/whisp/dialogs/preferences.py:581 src/whisp/window.py:882
+#: src/whisp/dialogs/preferences.py:596 src/whisp/overview.py:377
+#: src/whisp/window.py:877
 msgid "Cancel"
 msgstr "Prekliči"
 
-#: src/whisp/dialogs/preferences.py:619
+#: src/whisp/dialogs/preferences.py:634
 msgid "This shortcut is already in use"
 msgstr "Ta bližnjica se že uporablja"
 
-#: src/whisp/dialogs/preferences.py:642
+#: src/whisp/dialogs/preferences.py:657
 msgid "Select Notes Directory"
 msgstr "Izberite mapo zapiskov"
 
@@ -798,39 +846,87 @@ msgstr "Na sliki ni razpoznanega besedila"
 msgid "Failed to extract text from image"
 msgstr "Iz slike ni bilo mogoče izvleči besedila"
 
-#: src/whisp/window.py:235
-msgid "Back to Notes (Esc)"
-msgstr "Nazaj k zapiskom (ubežnica)"
+#: src/whisp/find_bar.py:45
+msgid "Search"
+msgstr "Iskanje"
 
-#: src/whisp/window.py:245
-msgid "Search Notes (Ctrl+F)"
-msgstr "Išči po zapiskih (krmilka+F)"
+#: src/whisp/find_bar.py:70
+msgid "Previous Match (Shift+Enter)"
+msgstr "Predhodni zadetek (dvigalka+vnašalka)"
 
-#: src/whisp/window.py:257
-msgid "Search notes..."
-msgstr "Išči po zapiskih …"
+#: src/whisp/find_bar.py:78
+msgid "Next Match (Enter)"
+msgstr "Naslednji zadetek (vnašalka)"
 
-#: src/whisp/window.py:289
+#: src/whisp/find_bar.py:89
+msgid "Re_gular Expressions"
+msgstr "_Regularni izrazi"
+
+#: src/whisp/find_bar.py:93
+msgid "_Case Sensitive"
+msgstr "_Razlikuj velike in male črke"
+
+#: src/whisp/find_bar.py:97
+msgid "Match Whole _Word Only"
+msgstr "Išči le _cele besede"
+
+#: src/whisp/find_bar.py:111
+msgid "Search Options"
+msgstr "Možnosti iskanja"
+
+#: src/whisp/find_bar.py:117
+msgid "Close Search (Esc)"
+msgstr "Zapri iskanje (ubežnica)"
+
+#: src/whisp/find_bar.py:298
+msgid "No results"
+msgstr "Ni najdenih zadetkov."
+
+#: src/whisp/overview.py:28 src/whisp/overview.py:372
+msgid "Untitled Note"
+msgstr "Neimenovan zapisek"
+
+#: src/whisp/overview.py:374 src/whisp/window.py:874
+msgid "Delete Note?"
+msgstr "Ali želite izbrisati zapisek?"
+
+#: src/whisp/overview.py:375 src/whisp/window.py:875
+#, python-brace-format
+msgid ""
+"“{title}” will be moved to the trash. You can undo this with Ctrl+Shift+T."
+msgstr ""
+"»{title}« bo prestavljen v koš. To lahko razveljavite s tipkami "
+"krmilka+dvigalka+T."
+
+#: src/whisp/overview.py:378 src/whisp/window.py:878
+msgid "Delete"
+msgstr "Izbriši"
+
+#: src/whisp/window.py:247
+msgid "Notes Overview (Ctrl+F)"
+msgstr "Pregled zapiskov (krmilka+F)"
+
+#: src/whisp/window.py:268
 msgid "Keyboard Shortcuts"
 msgstr "Tipkovne bližnjice"
 
-#: src/whisp/window.py:291
+#: src/whisp/window.py:270
 msgid "About Whisp"
 msgstr "O programu Snopič"
 
-#: src/whisp/window.py:295
+#: src/whisp/window.py:274
 msgid "Donate to Whisp"
 msgstr "Donirajte Snopiču"
 
-#: src/whisp/window.py:546
+#: src/whisp/window.py:530
 msgid "Note pinned"
 msgstr "Zapisek pripet"
 
-#: src/whisp/window.py:577
+#: src/whisp/window.py:561
 msgid "Note Unpinned"
 msgstr "Zapisek odpet"
 
-#: src/whisp/window.py:593
+#: src/whisp/window.py:579
 #, python-brace-format
 msgid ""
 "# 👋 Welcome to Whisp!\n"
@@ -884,60 +980,44 @@ msgstr ""
 "\n"
 "🗑️ Pritisnite `krmilka+D`, da izbrišete za zapisek, ko ste ga prebrali!"
 
-#: src/whisp/window.py:697
+#: src/whisp/window.py:690
 msgid "Whisp just got better!"
 msgstr "Snopič je postal še boljši!"
 
-#: src/whisp/window.py:698
+#: src/whisp/window.py:691
 msgid "Changelogs"
 msgstr "Seznam sprememb"
 
-#: src/whisp/window.py:807
+#: src/whisp/window.py:800
 msgid "Note Copied"
 msgstr "Zapisek kopiran"
 
-#: src/whisp/window.py:834
+#: src/whisp/window.py:827
 msgid "Note moved to front"
 msgstr "Zapisek pomaknjen v ospredje"
 
-#: src/whisp/window.py:868
+#: src/whisp/window.py:863
 msgid "Cannot delete the default empty note"
 msgstr "Privzetega zapiska ni mogoče izbrisati"
 
-#: src/whisp/window.py:879
-msgid "Delete Note?"
-msgstr "Ali želite izbrisati zapisek?"
-
-#: src/whisp/window.py:880
-#, python-brace-format
-msgid ""
-"“{title}” will be moved to the trash. You can undo this with Ctrl+Shift+T."
-msgstr ""
-"»{title}« bo prestavljen v koš. To lahko razveljavite s tipkami "
-"krmilka+dvigalka+T."
-
-#: src/whisp/window.py:883
-msgid "Delete"
-msgstr "Izbriši"
-
-#: src/whisp/window.py:908
+#: src/whisp/window.py:925
 msgid "Note deleted"
 msgstr "Beležka izbrisana"
 
-#: src/whisp/window.py:927
+#: src/whisp/window.py:941
 #, python-brace-format
 msgid "Permanent delete fallback (Error: {error})"
 msgstr "Rezervna možnost trajnega brisanja (napaka: {error})"
 
-#: src/whisp/window.py:929
+#: src/whisp/window.py:943
 #, python-brace-format
 msgid "Failed to delete completely: {error}"
 msgstr "Izbris ni bil v celoti uspešen: {error}"
 
-#: src/whisp/window.py:1255
+#: src/whisp/window.py:1275
 msgid "Entered Slate mode"
 msgstr "Vstop v način klape"
 
-#: src/whisp/window.py:1255
+#: src/whisp/window.py:1275
 msgid "Exited Slate mode"
 msgstr "Izhod iz načina klape"

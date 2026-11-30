@@ -80,9 +80,14 @@ class WhispWindow(Adw.ApplicationWindow):
         self._ignore_pin_toggle = False
 
         self.toolbar_view = Adw.ToolbarView()
+        self.tab_overview = Adw.TabOverview()
+        self.tab_overview.set_child(self.toolbar_view)
+
         self.toast_overlay = Adw.ToastOverlay()
-        self.toast_overlay.set_child(self.toolbar_view)
+        self.toast_overlay.set_child(self.tab_overview)
         self.set_content(self.toast_overlay)
+
+        self.overview = NotesOverview(self, tab_overview=self.tab_overview)
         
         self.last_deleted_file = None
         self.update_banner: Adw.Banner | None = None
@@ -234,46 +239,14 @@ class WhispWindow(Adw.ApplicationWindow):
         editor_box.append(self.pin_btn)
         self.header_start_stack.add_named(editor_box, "editor")
 
-        # Back Button for Overview
-        overview_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
-        self.back_btn = Gtk.Button(icon_name="go-previous-symbolic")
-        self.back_btn.set_tooltip_text(_("Back to Notes (Esc)"))
-        self.back_btn.connect("clicked", lambda b: self.switch_to_editor())
-        overview_box.append(self.back_btn)
-        self.header_start_stack.add_named(overview_box, "overview")
-
         self.header_bar.pack_start(self.header_start_stack)
 
-        # Search Toggle Button
-        self.search_btn = Gtk.ToggleButton()
-        self.search_btn.set_icon_name("system-search-symbolic")
-        self.search_btn.set_tooltip_text(_("Search Notes (Ctrl+F)"))
-        self.header_bar.pack_end(self.search_btn)
-
-        # GNOME HIG Search Bar (slides down smoothly from under header bar)
-        self.search_bar = Gtk.SearchBar()
-        self.search_bar.set_key_capture_widget(self)
-
-        search_clamp = Adw.Clamp()
-        search_clamp.set_maximum_size(560)
-        search_clamp.set_tightening_threshold(380)
-
-        self.search_entry = Gtk.SearchEntry()
-        self.search_entry.set_placeholder_text(_("Search notes..."))
-        search_clamp.set_child(self.search_entry)
-        self.search_bar.set_child(search_clamp)
-        self.search_bar.connect_entry(self.search_entry)
-
-        # Bind search bar and search button bidirectionally
-        self.search_bar.bind_property(
-            "search-mode-enabled",
-            self.search_btn,
-            "active",
-            GObject.BindingFlags.BIDIRECTIONAL | GObject.BindingFlags.SYNC_CREATE,
-        )
-        self.search_bar.connect("notify::search-mode-enabled", self.on_search_mode_changed)
-
-        self.toolbar_view.add_top_bar(self.search_bar)
+        # Native Libadwaita TabButton showing note count and opening TabOverview
+        self.tab_btn = Adw.TabButton()
+        self.tab_btn.set_view(self.overview.tab_view)
+        self.tab_btn.set_tooltip_text(_("Notes Overview (Ctrl+F)"))
+        self.tab_btn.connect("clicked", lambda b: self.open_overview(search_active=False))
+        self.header_bar.pack_end(self.tab_btn)
 
 
         # Hamburger menu
@@ -358,17 +331,14 @@ class WhispWindow(Adw.ApplicationWindow):
         self.carousel.connect("page-changed", self.on_page_changed)
         self.carousel.connect("notify::position", self.on_carousel_position_notify)
 
-        # Overview
-        self.overview = NotesOverview(self, search_entry=self.search_entry)
         self.note_listbox = None
         self.popover = None
 
-        # Main View Stack (with smooth animated transition matching search bar slide)
+        # Main View Stack (editor carousel + hidden TabView backing for TabOverview zoom)
         self.view_stack = Gtk.Stack()
-        self.view_stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
-        self.view_stack.set_transition_duration(250)
+        self.view_stack.set_transition_type(Gtk.StackTransitionType.NONE)
         self.view_stack.add_named(self.carousel, "editor")
-        self.view_stack.add_named(self.overview, "overview")
+        self.view_stack.add_named(self.overview.tab_view, "overview_backing")
         self.view_stack.set_visible_child_name("editor")
         self.toolbar_view.set_content(self.view_stack)
 
@@ -593,6 +563,8 @@ class WhispWindow(Adw.ApplicationWindow):
                 
         except Exception as e:
             print("Error toggling pin:", e)
+        if hasattr(self, "overview"):
+            self.overview.populate()
 
     def on_pin_note(self, action=None, param=None):
         self.pin_btn.set_active(not self.pin_btn.get_active())
@@ -669,6 +641,8 @@ class WhispWindow(Adw.ApplicationWindow):
                 self.add_note(f, grab_focus=False)
         
         self.ensure_empty_note_at_end()
+        if hasattr(self, "overview"):
+            self.overview.populate()
         
         n_pages = self.carousel.get_n_pages()
         if n_pages > 0:
@@ -871,6 +845,8 @@ class WhispWindow(Adw.ApplicationWindow):
             tracker.increment("notes_rescued")
             self.last_deleted_file = None
             self.last_deleted_index = None
+            if hasattr(self, "overview"):
+                self.overview.populate()
 
     def on_delete_note(self, action=None, param=None):
         n_pages = self.carousel.get_n_pages()
@@ -911,44 +887,68 @@ class WhispWindow(Adw.ApplicationWindow):
             self.perform_delete(editor)
 
     def perform_delete(self, editor):
-        # Cancel any pending save timeout to prevent a "ghost note" from writing itself to disk after deletion
-        if hasattr(editor, 'save_timeout_id') and editor.save_timeout_id:
-            GLib.source_remove(editor.save_timeout_id)
-            editor.save_timeout_id = 0
+        return self.perform_delete_file(editor.file_path, editor=editor)
 
-        # Find index to allow restoring to the exact same position
-        idx = -1
-        for i in range(self.carousel.get_n_pages()):
-            if self.carousel.get_nth_page(i) == editor:
-                idx = i
-                break
-        self.last_deleted_index = idx if idx != -1 else None
+    def perform_delete_file(self, file_path: Path, editor: NoteEditor | None = None):
+        file_path_obj = Path(file_path)
+        if editor is None:
+            for i in range(self.carousel.get_n_pages()):
+                page = cast(NoteEditor, self.carousel.get_nth_page(i))
+                if page.file_path and Path(page.file_path).resolve() == file_path_obj.resolve():
+                    editor = page
+                    break
+
+        if editor is not None:
+            if hasattr(editor, 'save_timeout_id') and editor.save_timeout_id:
+                GLib.source_remove(editor.save_timeout_id)
+                editor.save_timeout_id = 0
+
+            idx = -1
+            for i in range(self.carousel.get_n_pages()):
+                if self.carousel.get_nth_page(i) == editor:
+                    idx = i
+                    break
+            self.last_deleted_index = idx if idx != -1 else None
+
+            if getattr(editor, "is_autopaste_active", False):
+                editor.stop_autopaste(silent=True)
+
+            self.carousel.remove(editor)
+
+            if self.carousel.get_n_pages() == 0:
+                self.add_note()
+            else:
+                self.update_title()
+        else:
+            self.last_deleted_index = None
 
         toast_msg = _("Note deleted")
-        if editor.file_path.exists():
+        if file_path_obj.exists():
             try:
                 TRASH_DIR.mkdir(parents=True, exist_ok=True)
-                dest_path = TRASH_DIR / editor.file_path.name
-                
-                # shutil.move crashes if the destination file already exists
+                dest_path = TRASH_DIR / file_path_obj.name
+
                 if dest_path.exists():
                     dest_path.unlink()
-                    
-                # Try to move to trash first
-                shutil.move(str(editor.file_path), str(dest_path))
-                self.last_deleted_file = editor.file_path.name
+
+                shutil.move(str(file_path_obj), str(dest_path))
+                self.last_deleted_file = file_path_obj.name
                 tracker.increment("notes_trashed")
             except Exception as e:
-                # Fallback
                 try:
-                    editor.file_path.unlink(missing_ok=True)
+                    file_path_obj.unlink(missing_ok=True)
                     self.last_deleted_file = None
                     toast_msg = _("Permanent delete fallback (Error: {error})").format(error=str(e))
                 except Exception as e2:
                     toast_msg = _("Failed to delete completely: {error}").format(error=str(e2))
         else:
-            # Note was never saved to disk
             self.last_deleted_file = None
+
+        note_order = self.metadata.get("note_order", [])
+        if file_path_obj.name in note_order:
+            note_order.remove(file_path_obj.name)
+            self.metadata["note_order"] = note_order
+            self.save_metadata()
 
         if hasattr(self, 'current_toast') and self.current_toast:
             self.current_toast.dismiss()
@@ -960,15 +960,8 @@ class WhispWindow(Adw.ApplicationWindow):
         self.current_toast.set_timeout(5)
         self.toast_overlay.add_toast(self.current_toast)
 
-        if getattr(editor, "is_autopaste_active", False):
-            editor.stop_autopaste(silent=True)
-
-        self.carousel.remove(editor)
-
-        if self.carousel.get_n_pages() == 0:
-            self.add_note()
-        else:
-            self.update_title()
+        if hasattr(self, "overview") and hasattr(self, "tab_overview") and not self.tab_overview.get_open():
+            self.overview.populate()
 
     def on_page_changed(self, carousel, index):
         tracker.increment("total_swipes")
@@ -998,7 +991,7 @@ class WhispWindow(Adw.ApplicationWindow):
             if hasattr(self, "find_bar"):
                 self.find_bar.on_active_editor_changed()
             
-            if hasattr(self, "view_stack") and self.view_stack.get_visible_child_name() == "overview":
+            if hasattr(self, "view_stack") and self.view_stack.get_visible_child_name() == "overview_backing":
                 pass
             elif hasattr(self, "find_bar") and self.find_bar.get_reveal_child() and self.find_bar.search_entry.has_focus():
                 pass
@@ -1018,6 +1011,8 @@ class WhispWindow(Adw.ApplicationWindow):
             current_editor = self.carousel.get_nth_page(current_page_idx)
             if editor == current_editor:
                 self.update_title()
+        if hasattr(self, "overview"):
+            self.overview.update_editor_page(editor)
 
     def update_title(self):
         pass
@@ -1036,31 +1031,18 @@ class WhispWindow(Adw.ApplicationWindow):
         if editor and getattr(editor, "is_autopaste_active", False):
             editor.sync_autopaste_from_clipboard()
 
-    def on_search_mode_changed(self, search_bar, param):
-        if search_bar.get_search_mode():
-            self.switch_to_overview()
-        else:
-            self.switch_to_editor()
+    def open_overview(self, search_active: bool = False, initial_search: str | None = None):
+        if hasattr(self, "overview"):
+            self.overview.open_overview(search_active=search_active, initial_search=initial_search)
 
     def switch_to_overview(self):
-        if hasattr(self, "find_bar") and self.find_bar.get_reveal_child():
-            self.find_bar.close_find()
-        if not self.search_bar.get_search_mode():
-            self.search_bar.set_search_mode(True)
-            return
-
-        self.header_start_stack.set_visible_child_name("overview")
-        if self.is_slate_mode:
-            self.toolbar_view.set_reveal_top_bars(True)
-        self.view_stack.set_visible_child_name("overview")
-        self.overview.on_shown()
+        self.open_overview(search_active=False)
 
     def switch_to_editor(self):
-        if self.search_bar.get_search_mode():
-            self.search_bar.set_search_mode(False)
+        if hasattr(self, "tab_overview") and self.tab_overview.get_open():
+            self.tab_overview.set_open(False)
             return
 
-        self.header_start_stack.set_visible_child_name("editor")
         if self.is_slate_mode:
             self.toolbar_view.set_reveal_top_bars(False)
         self.view_stack.set_visible_child_name("editor")
@@ -1069,10 +1051,17 @@ class WhispWindow(Adw.ApplicationWindow):
             editor.textview.grab_focus()
 
     def on_search_shortcut(self, action=None, param=None):
-        current_mode = self.search_bar.get_search_mode()
-        self.search_bar.set_search_mode(not current_mode)
+        if hasattr(self, "tab_overview") and self.tab_overview.get_open():
+            if not self.tab_overview.get_search_active():
+                self.overview.activate_search()
+            else:
+                self.tab_overview.set_open(False)
+        else:
+            self.open_overview(search_active=True)
 
     def on_find_in_note(self, action=None, param=None):
+        if hasattr(self, "tab_overview") and self.tab_overview.get_open():
+            self.tab_overview.set_open(False)
         if hasattr(self, "view_stack") and self.view_stack.get_visible_child_name() != "editor":
             self.switch_to_editor()
         if hasattr(self, "find_bar"):
@@ -1090,8 +1079,7 @@ class WhispWindow(Adw.ApplicationWindow):
 
     def open_search(self, terms):
         """Open the Notes Overview, pre-filled with the given terms."""
-        self.search_bar.set_search_mode(True)
-        self.overview.open_search(terms)
+        self.open_overview(search_active=True, initial_search=terms)
 
     def reorder_carousel_to_match_notes(self, ordered_filenames: list[str]):
         """Reorder carousel pages to match queue order while keeping pinned notes first and trailing empty note last."""
@@ -1233,80 +1221,19 @@ class WhispWindow(Adw.ApplicationWindow):
             box-shadow: inset 0 0 0 2px @window_bg_color;
         }}
 
-        .whisp-overview-view {{
-            background-color: @window_bg_color;
+        .whisp-note-thumbnail {{
+            background-color: @view_bg_color;
+            padding: 28px 32px;
         }}
-
-        flowbox > flowboxchild {{
-            padding: 4px;
-            margin: 0;
-            border-radius: 16px;
-            background: none;
+        .whisp-note-thumbnail-title {{
+            font-size: 1.45em;
+            font-weight: 700;
+            color: @window_fg_color;
+            margin-bottom: 6px;
         }}
-        flowbox > flowboxchild:focus {{
-            outline: none;
-        }}
-        
-        .whisp-note-card {{
-            background-color: @card_bg_color;
-            border: none;
-            border-radius: 12px;
-            padding: 12px 14px;
-            box-shadow: 0 0 0 1px alpha(currentColor, 0.07),
-                        0 1px 3px rgba(0, 0, 0, 0.06),
-                        0 3px 9px rgba(0, 0, 0, 0.08);
-            outline: 2px solid transparent;
-            outline-offset: 0;
-            transition: outline-color 150ms ease, box-shadow 150ms ease;
-        }}
-        .whisp-note-card:hover {{
-            outline-color: @accent_color;
-        }}
-        .whisp-note-card.active-note {{
-            outline-color: @accent_color;
-            outline-offset: 1px;
-        }}
-        .whisp-note-card.pinned-note {{
-            background-color: mix(@card_bg_color, @accent_color, 0.07);
-            box-shadow: 0 0 0 1px alpha(@accent_color, 0.25),
-                        0 1px 3px rgba(0, 0, 0, 0.06),
-                        0 3px 9px rgba(0, 0, 0, 0.08);
-        }}
-        .whisp-note-card.drop-hover {{
-            outline-color: @accent_color;
-            outline-offset: 2px;
-        }}
-        .whisp-note-card.is-dragging {{
-            opacity: 0.35;
-            box-shadow: none;
-        }}
-        .whisp-new-note-card {{
-            background-color: @card_bg_color;
-            border: none;
-            border-radius: 12px;
-            padding: 12px 14px;
-            box-shadow: 0 0 0 1px alpha(currentColor, 0.07),
-                        0 1px 3px rgba(0, 0, 0, 0.06),
-                        0 3px 9px rgba(0, 0, 0, 0.08);
-            outline: 2px solid transparent;
-            outline-offset: 0;
-            transition: outline-color 150ms ease, box-shadow 150ms ease;
-        }}
-        .whisp-new-note-card:hover {{
-            outline-color: @accent_color;
-        }}
-        .whisp-shortcut-badge {{
-            font-size: 0.72rem;
-            font-weight: 600;
-            padding: 2px 7px;
-            border-radius: 6px;
-            background-color: alpha(currentColor, 0.07);
-            color: alpha(currentColor, 0.55);
-            transition: background-color 150ms ease, color 150ms ease;
-        }}
-        .whisp-new-note-card:hover .whisp-shortcut-badge {{
-            background-color: alpha(@accent_color, 0.14);
-            color: @accent_color;
+        .whisp-note-thumbnail-body {{
+            font-size: 1.05em;
+            color: alpha(@window_fg_color, 0.72);
         }}
         .whisp-find-bar {{
             background-color: @headerbar_bg_color;
@@ -1330,6 +1257,8 @@ class WhispWindow(Adw.ApplicationWindow):
             self.css_provider.load_from_data(custom_css.encode('utf-8'))
         except GLib.Error:
             pass
+        if hasattr(self, "overview"):
+            self.overview.refresh_paper_themes()
 
 
     def toggle_visibility(self):
@@ -1348,7 +1277,7 @@ class WhispWindow(Adw.ApplicationWindow):
         self.toast_overlay.add_toast(self._slate_toast)
     def on_mouse_motion(self, controller, x, y):
         if self.is_slate_mode:
-            is_overview_open = hasattr(self, "search_bar") and self.search_bar and self.search_bar.get_search_mode()
+            is_overview_open = hasattr(self, "tab_overview") and self.tab_overview and self.tab_overview.get_open()
             menu_popover = self.menu_button.get_popover() if hasattr(self, "menu_button") and self.menu_button else None
             menu_popover_open = menu_popover and menu_popover.get_visible()
             

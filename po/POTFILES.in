@@ -8,4 +8,5 @@ src/whisp/editor.py
 src/whisp/editor_helpers/editor_expansions.py
 src/whisp/editor_helpers/editor_paste.py
 src/whisp/main.py
+src/whisp/overview.py
 src/whisp/window.py

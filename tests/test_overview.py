@@ -55,6 +55,9 @@ class TestOverview(unittest.TestCase):
         self.assertIsInstance(card, Gtk.Box)
         self.assertTrue(card.has_css_class("card"))
         self.assertTrue(card.has_css_class("whisp-new-note-card"))
+        self.assertIsNotNone(card.shortcut_badge)
+        self.assertTrue(card.shortcut_badge.has_css_class("whisp-shortcut-badge"))
+        self.assertIn("Ctrl+N", card.shortcut_badge.get_text())
 
     def test_note_card_init(self):
         path = Path("test_note.md")

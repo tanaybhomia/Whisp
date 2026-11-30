@@ -1225,14 +1225,32 @@ class WhispWindow(Adw.ApplicationWindow):
             box-shadow: none;
         }}
         .whisp-new-note-card {{
-            border: 2px dashed alpha(currentColor, 0.22);
+            background-color: @card_bg_color;
+            border: none;
             border-radius: 12px;
             padding: 12px 14px;
-            background-color: transparent;
-            transition: border-color 150ms ease;
+            box-shadow: 0 0 0 1px alpha(currentColor, 0.07),
+                        0 1px 3px rgba(0, 0, 0, 0.06),
+                        0 3px 9px rgba(0, 0, 0, 0.08);
+            outline: 2px solid transparent;
+            outline-offset: 0;
+            transition: outline-color 150ms ease, box-shadow 150ms ease;
         }}
         .whisp-new-note-card:hover {{
-            border-color: @accent_color;
+            outline-color: @accent_color;
+        }}
+        .whisp-shortcut-badge {{
+            font-size: 0.72rem;
+            font-weight: 600;
+            padding: 2px 7px;
+            border-radius: 6px;
+            background-color: alpha(currentColor, 0.07);
+            color: alpha(currentColor, 0.55);
+            transition: background-color 150ms ease, color 150ms ease;
+        }}
+        .whisp-new-note-card:hover .whisp-shortcut-badge {{
+            background-color: alpha(@accent_color, 0.14);
+            color: @accent_color;
         }}
         """
         try:

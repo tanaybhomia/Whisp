@@ -9,7 +9,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Gtk, Adw, Gdk, GLib, Pango, GObject
 
-from whisp.config import DATA_DIR
+from whisp.config import DATA_DIR, config
 from whisp.notes import (
     NoteIndex,
     match_all_terms,
@@ -77,11 +77,12 @@ class NewNoteCard(Gtk.Box):
     def __init__(self, overview: "NotesOverview"):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self.overview = overview
+        self.add_css_class("card")
         self.add_css_class("activatable")
         self.add_css_class("whisp-new-note-card")
         self.set_size_request(130, 115)
 
-        inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         inner.set_valign(Gtk.Align.CENTER)
         inner.set_halign(Gtk.Align.CENTER)
         inner.set_hexpand(True)
@@ -96,6 +97,18 @@ class NewNoteCard(Gtk.Box):
         lbl.add_css_class("heading")
         lbl.add_css_class("accent")
         inner.append(lbl)
+
+        # Dynamic shortcut badge (e.g. Ctrl+N)
+        shortcuts = config.get("shortcuts", {})
+        accels = shortcuts.get("win.new-note", ["<Ctrl>n"]) if isinstance(shortcuts, dict) else ["<Ctrl>n"]
+        accel_str = accels[0] if accels else "<Ctrl>n"
+        success, key, mods = Gtk.accelerator_parse(accel_str)
+        badge_text = Gtk.accelerator_get_label(key, mods) if success and key != 0 else "Ctrl+N"
+
+        self.shortcut_badge = Gtk.Label(label=badge_text)
+        self.shortcut_badge.add_css_class("caption")
+        self.shortcut_badge.add_css_class("whisp-shortcut-badge")
+        inner.append(self.shortcut_badge)
 
         self.append(inner)
 

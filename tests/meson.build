@@ -54,5 +54,11 @@ test('Test overview.py',
   env: ['PYTHONPATH=' + join_paths(meson.project_source_root(), 'src')]
 )
 
+test('Test export.py',
+  python,
+  args: [join_paths(meson.current_source_dir(), 'test_export.py')],
+  env: ['PYTHONPATH=' + join_paths(meson.project_source_root(), 'src')]
+)
+
 
 

@@ -6,6 +6,7 @@ from typing import cast, TYPE_CHECKING, Any
 
 from gi.repository import Gtk, Adw, Gdk, Gio, GLib, Pango
 from whisp.config import config, DATA_DIR, Config
+from whisp.dialogs.export import export_all_notes
 
 if TYPE_CHECKING:
     from whisp.window import WhispWindow
@@ -402,6 +403,19 @@ class PreferencesDialog(Adw.PreferencesDialog):
         
         storage_group.add(row)
         storage_page.add(storage_group)
+
+        export_group = Adw.PreferencesGroup(title=_("Export"))
+        export_all_row = Adw.ActionRow(
+            title=_("Export All Notes"),
+            subtitle=_("Save all current notes as a ZIP archive, with pinned notes in a separate folder"),
+        )
+        export_all_btn = Gtk.Button(label=_("Export…"))
+        export_all_btn.set_valign(Gtk.Align.CENTER)
+        export_all_btn.connect("clicked", self.on_export_all_notes)
+        export_all_row.add_suffix(export_all_btn)
+        export_group.add(export_all_row)
+        storage_page.add(export_group)
+
         self.add(storage_page)
 
     def _update_hidden_switch_sensitivity(self):
@@ -710,6 +724,9 @@ class PreferencesDialog(Adw.PreferencesDialog):
     def on_reset_dir(self, btn, row):
         default_dir = Path(GLib.get_user_data_dir()) / "whisp" / "notes"
         self.migrate_to_dir(default_dir, row)
+
+    def on_export_all_notes(self, btn):
+        export_all_notes(self.parent_window, toast_target=self)
 
 
 def show_preferences_dialog(parent_window: "WhispWindow") -> PreferencesDialog:

@@ -85,6 +85,12 @@ class TestPreferences(unittest.TestCase):
         finally:
             pref_mod.ShortcutLabel = orig_cls
 
+    def test_on_export_all_notes(self):
+        from unittest.mock import patch
+        with patch("whisp.dialogs.preferences.export_all_notes") as mock_export:
+            self.dialog.on_export_all_notes(MagicMock())
+            mock_export.assert_called_once_with(self.mock_window, toast_target=self.dialog)
+
 
 if __name__ == "__main__":
     unittest.main()

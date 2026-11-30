@@ -632,12 +632,17 @@ class WhispWindow(Adw.ApplicationWindow):
             active_files.sort(
                 key=lambda f: (
                     0 if f.name in order_dict else 1,
-                    -order_dict.get(f.name, 0),
+                    order_dict.get(f.name, 0),
                     os.path.getmtime(f) if f.exists() else 0,
+                    f.name,
                 )
             )
+        else:
+            active_files.sort(
+                key=lambda f: (os.path.getmtime(f) if f.exists() else 0, f.name)
+            )
         if max_notes > 0:
-            recent_files = active_files[:max_notes]
+            recent_files = active_files[-max_notes:]
         else:
             recent_files = active_files
         
@@ -646,7 +651,7 @@ class WhispWindow(Adw.ApplicationWindow):
         else:
             for f in reversed(pinned_files):
                 self.add_note(f, grab_focus=False)
-            for f in reversed(recent_files):
+            for f in recent_files:
                 self.add_note(f, grab_focus=False)
         
         self.ensure_empty_note_at_end()
@@ -1049,21 +1054,26 @@ class WhispWindow(Adw.ApplicationWindow):
         self.overview.open_search(terms)
 
     def reorder_carousel_to_match_notes(self, ordered_filenames: list[str]):
-        """Reorder carousel pages to match the specified order of filenames, keeping the trailing empty note."""
+        """Reorder carousel pages to match queue order while keeping pinned notes first and trailing empty note last."""
         n_pages = self.carousel.get_n_pages()
         if n_pages <= 1:
             return
 
+        pinned_pages = []
         editor_map = {}
         empty_editor = None
         for i in range(n_pages):
             page = cast(NoteEditor, self.carousel.get_nth_page(i))
-            if page.file_path:
-                editor_map[Path(page.file_path).name] = page
-            else:
+            if not page.file_path or (i == n_pages - 1 and page.is_empty()):
                 empty_editor = page
+            else:
+                fname = Path(page.file_path).name
+                if self.metadata.get(fname, {}).get("pinned", False):
+                    pinned_pages.append(page)
+                else:
+                    editor_map[fname] = page
 
-        curr_pos = 0
+        curr_pos = len(pinned_pages)
         for fname in ordered_filenames:
             if fname in editor_map:
                 ed = editor_map[fname]
@@ -1215,6 +1225,12 @@ class WhispWindow(Adw.ApplicationWindow):
         .whisp-note-card.active-note {{
             outline-color: @accent_color;
             outline-offset: 1px;
+        }}
+        .whisp-note-card.pinned-note {{
+            background-color: mix(@card_bg_color, @accent_color, 0.07);
+            box-shadow: 0 0 0 1px alpha(@accent_color, 0.25),
+                        0 1px 3px rgba(0, 0, 0, 0.06),
+                        0 3px 9px rgba(0, 0, 0, 0.08);
         }}
         .whisp-note-card.drop-hover {{
             outline-color: @accent_color;

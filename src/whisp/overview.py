@@ -9,7 +9,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Gtk, Adw, Gdk, GLib, Pango, GObject
 
-from whisp.config import DATA_DIR, config
+from whisp.config import config
 from whisp.notes import (
     NoteIndex,
     match_all_terms,
@@ -39,12 +39,10 @@ def extract_note_preview(content: str) -> tuple[str, str]:
             continue
         clean = re.sub(r"^#+\s*", "", clean)
         clean = re.sub(r"^[-*+]\s+", "", clean)
-        clean = re.sub(r"^\d+\.\s+", "", clean)
-        clean = re.sub(r"^>\s*", "", clean)
-        clean = re.sub(r"^\[[ xX]\]\s*", "", clean)
-        if len(clean) > 60:
-            clean = clean[:57] + "..."
-        body_lines.append(clean)
+        clean = re.sub(r"^(\[[ xX]\]|[☐☑])\s*", "", clean)
+        clean = re.sub(r"\*\*|__|~~|`", "", clean)
+        if clean:
+            body_lines.append(clean)
         if len(body_lines) >= 3:
             break
 
@@ -136,6 +134,8 @@ class NoteCard(Gtk.Box):
         self.add_css_class("card")
         self.add_css_class("activatable")
         self.add_css_class("whisp-note-card")
+        if is_pinned:
+            self.add_css_class("pinned-note")
         if is_active:
             self.add_css_class("active-note")
         self.set_size_request(130, 115)
@@ -152,7 +152,7 @@ class NoteCard(Gtk.Box):
         self.pin_icon = Gtk.Image.new_from_icon_name("io.github.tanaybhomia.Whisp-pin-symbolic")
         self.pin_icon.set_visible(is_pinned)
         self.pin_icon.set_pixel_size(14)
-        self.pin_icon.add_css_class("dim-label")
+        self.pin_icon.add_css_class("accent" if is_pinned else "dim-label")
         header.append(self.pin_icon)
         self.append(header)
 
@@ -178,6 +178,14 @@ class NoteCard(Gtk.Box):
         self.title_label.set_text(title)
         self.body_label.set_text(preview)
         self.pin_icon.set_visible(is_pinned)
+        if is_pinned:
+            self.add_css_class("pinned-note")
+            self.pin_icon.remove_css_class("dim-label")
+            self.pin_icon.add_css_class("accent")
+        else:
+            self.remove_css_class("pinned-note")
+            self.pin_icon.remove_css_class("accent")
+            self.pin_icon.add_css_class("dim-label")
         if is_active:
             self.add_css_class("active-note")
         else:
@@ -195,6 +203,10 @@ class NoteCard(Gtk.Box):
         self.body_label.set_markup(build_highlighted_markup(text_to_show, search_text))
 
     def _setup_dnd(self):
+        # Pinned cards are locked in the Pinned section and cannot be reordered via drag-and-drop.
+        if self.is_pinned:
+            return
+
         # Drag Source
         drag_source = Gtk.DragSource.new()
         drag_source.set_actions(Gdk.DragAction.MOVE)
@@ -277,10 +289,10 @@ class NotesOverview(Gtk.Box):
         self.append(self.stack)
 
         # Grid view inside ScrolledWindow
-        scrolled = Gtk.ScrolledWindow()
-        scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        scrolled.set_vexpand(True)
-        scrolled.set_hexpand(True)
+        self.scrolled = Gtk.ScrolledWindow()
+        self.scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.scrolled.set_vexpand(True)
+        self.scrolled.set_hexpand(True)
 
         grid_clamp = Adw.Clamp()
         grid_clamp.set_maximum_size(1000)
@@ -290,20 +302,37 @@ class NotesOverview(Gtk.Box):
         grid_clamp.set_margin_start(12)
         grid_clamp.set_margin_end(12)
 
-        self.flow_box = Gtk.FlowBox()
-        self.flow_box.set_selection_mode(Gtk.SelectionMode.NONE)
-        self.flow_box.set_valign(Gtk.Align.START)
-        self.flow_box.set_halign(Gtk.Align.FILL)
-        self.flow_box.set_column_spacing(8)
-        self.flow_box.set_row_spacing(8)
-        self.flow_box.set_min_children_per_line(1)
-        self.flow_box.set_max_children_per_line(4)
-        self.flow_box.set_homogeneous(True)
-        self.flow_box.connect("child-activated", self.on_child_activated)
+        grid_container = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
 
-        grid_clamp.set_child(self.flow_box)
-        scrolled.set_child(grid_clamp)
-        self.stack.add_named(scrolled, "grid")
+        # Pinned section (shown only when pinned notes exist)
+        self.pinned_section = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        pinned_label = Gtk.Label(label=_("Pinned"), xalign=0)
+        pinned_label.add_css_class("heading")
+        pinned_label.add_css_class("dim-label")
+        pinned_label.set_margin_start(4)
+        self.pinned_section.append(pinned_label)
+
+        self.pinned_flow_box = self._create_flow_box()
+        self.pinned_section.append(self.pinned_flow_box)
+        self.pinned_section.set_visible(False)
+        grid_container.append(self.pinned_section)
+
+        # Notes section header (shown when pinned section is also visible)
+        self.notes_header = Gtk.Label(label=_("Notes"), xalign=0)
+        self.notes_header.add_css_class("heading")
+        self.notes_header.add_css_class("dim-label")
+        self.notes_header.set_margin_start(4)
+        self.notes_header.set_margin_top(4)
+        self.notes_header.set_visible(False)
+        grid_container.append(self.notes_header)
+
+        # Main queue flow box (oldest -> newest, ending with '+ New Note')
+        self.flow_box = self._create_flow_box()
+        grid_container.append(self.flow_box)
+
+        grid_clamp.set_child(grid_container)
+        self.scrolled.set_child(grid_clamp)
+        self.stack.add_named(self.scrolled, "grid")
 
         # Empty search results status page
         self.status_page = Adw.StatusPage()
@@ -322,6 +351,32 @@ class NotesOverview(Gtk.Box):
         self.new_note_card: NewNoteCard | None = None
         self.new_note_child: Gtk.FlowBoxChild | None = None
 
+    def _create_flow_box(self) -> Gtk.FlowBox:
+        fb = Gtk.FlowBox()
+        fb.set_selection_mode(Gtk.SelectionMode.NONE)
+        fb.set_valign(Gtk.Align.START)
+        fb.set_halign(Gtk.Align.FILL)
+        fb.set_column_spacing(8)
+        fb.set_row_spacing(8)
+        fb.set_min_children_per_line(1)
+        fb.set_max_children_per_line(4)
+        fb.set_homogeneous(True)
+        fb.connect("child-activated", self.on_child_activated)
+        return fb
+
+    def _scroll_to_bottom(self) -> bool:
+        vadj = self.scrolled.get_vadjustment()
+        if vadj:
+            target = max(vadj.get_lower(), vadj.get_upper() - vadj.get_page_size())
+            vadj.set_value(target)
+        return False
+
+    def _scroll_to_top(self) -> bool:
+        vadj = self.scrolled.get_vadjustment()
+        if vadj:
+            vadj.set_value(vadj.get_lower())
+        return False
+
     def on_shown(self):
         """Called whenever the overview becomes the active view."""
         self.populate()
@@ -336,21 +391,14 @@ class NotesOverview(Gtk.Box):
         self.search_entry.grab_focus()
 
     def populate(self):
-        """Populate flow box with the '+ New Note' tile and current notes."""
-        # Clear existing children
+        """Populate pinned grid and chronological queue ending with '+ New Note'."""
+        while child := self.pinned_flow_box.get_first_child():
+            self.pinned_flow_box.remove(child)
         while child := self.flow_box.get_first_child():
             self.flow_box.remove(child)
 
-        # 1. Add '+ New Note' card
-        self.new_note_card = NewNoteCard(self)
-        self.flow_box.append(self.new_note_card)
-        parent = self.new_note_card.get_parent()
-        self.new_note_child = cast(Gtk.FlowBoxChild, parent) if isinstance(parent, Gtk.FlowBoxChild) else None
+        pinned_files, queue_files = self._get_ordered_files()
 
-        # 2. Get ordered note files
-        files = self._get_ordered_files()
-
-        # Check currently active editor in carousel
         current_editor = self.parent_window.get_current_editor()
         active_path = current_editor.file_path if current_editor else None
 
@@ -360,59 +408,86 @@ class NotesOverview(Gtk.Box):
             if ed.file_path:
                 open_editors[Path(ed.file_path).name] = ed
 
-        # 3. Add note cards
-        for f in files:
+        def build_card(f: Path, is_pinned: bool) -> NoteCard | None:
             if f.name in open_editors:
                 ed = open_editors[f.name]
                 start, end = ed.buffer.get_bounds()
                 content = ed.buffer.get_text(start, end, True)
                 if not content.strip():
-                    continue
+                    return None
                 title, preview = extract_note_preview(content)
             else:
                 entry = self.note_index.load(f)
                 if entry is None or entry.get("blank", False):
-                    continue
+                    return None
                 title, preview = extract_note_preview(entry.get("content", ""))
 
-            is_pinned = self.parent_window.metadata.get(f.name, {}).get("pinned", False)
             is_active = (active_path is not None and f.name == Path(active_path).name)
-            card = NoteCard(self, f, title, preview, is_pinned=is_pinned, is_active=is_active)
-            self.flow_box.append(card)
+            return NoteCard(self, f, title, preview, is_pinned=is_pinned, is_active=is_active)
 
-        # Re-apply search filter if user already had text in search entry
+        pinned_count = 0
+        for f in pinned_files:
+            card = build_card(f, is_pinned=True)
+            if card is not None:
+                self.pinned_flow_box.append(card)
+                pinned_count += 1
+
+        for f in queue_files:
+            card = build_card(f, is_pinned=False)
+            if card is not None:
+                self.flow_box.append(card)
+
+        # Place '+ New Note' at the end (right of the latest note, matching swipe-right in carousel)
+        self.new_note_card = NewNoteCard(self)
+        self.flow_box.append(self.new_note_card)
+        parent = self.new_note_card.get_parent()
+        self.new_note_child = cast(Gtk.FlowBoxChild, parent) if isinstance(parent, Gtk.FlowBoxChild) else None
+
+        self.pinned_section.set_visible(pinned_count > 0)
+        self.notes_header.set_visible(pinned_count > 0)
+
         current_text = self.search_entry.get_text().strip()
         if current_text:
             self._filter_notes(current_text)
         else:
             self.is_searching = False
             self.stack.set_visible_child_name("grid")
+            GLib.idle_add(self._scroll_to_bottom)
 
-    def _get_ordered_files(self) -> list[Path]:
-        """Return existing markdown files respecting custom order and pinned notes."""
-        all_files = list(DATA_DIR.glob("*.md"))
+    def _get_ordered_files(self) -> tuple[list[Path], list[Path]]:
+        """Return (pinned_files, unpinned_queue_files) matching left-to-right carousel order."""
+        notes_dir = config.data_dir
+        all_files = list(notes_dir.glob("*.md")) if notes_dir.exists() else []
+        pinned_files: list[Path] = []
+        unpinned_files: list[Path] = []
+
+        for f in all_files:
+            if self.parent_window.metadata.get(f.name, {}).get("pinned", False):
+                pinned_files.append(f)
+            else:
+                unpinned_files.append(f)
+
+        pinned_files.sort(
+            key=lambda f: (-(os.path.getmtime(f) if f.exists() else 0), f.name)
+        )
+
         custom_order = self.parent_window.metadata.get("note_order", [])
-
         if custom_order and isinstance(custom_order, list):
             order_dict = {name: idx for idx, name in enumerate(custom_order)}
-            # Files in custom_order come first in their saved order, unlisted files sorted by mtime
-            all_files.sort(
+            unpinned_files.sort(
                 key=lambda f: (
                     0 if f.name in order_dict else 1,
                     order_dict.get(f.name, 0),
-                    -os.path.getmtime(f) if f.exists() else 0,
+                    os.path.getmtime(f) if f.exists() else 0,
+                    f.name,
                 )
             )
         else:
-            # Pinned notes first, then sorted by mtime descending
-            def file_sort_key(f: Path):
-                pinned = self.parent_window.metadata.get(f.name, {}).get("pinned", False)
-                mtime = os.path.getmtime(f) if f.exists() else 0
-                return (0 if pinned else 1, -mtime)
+            unpinned_files.sort(
+                key=lambda f: (os.path.getmtime(f) if f.exists() else 0, f.name)
+            )
 
-            all_files.sort(key=file_sort_key)
-
-        return all_files
+        return pinned_files, unpinned_files
 
     def on_search_changed(self, entry: Gtk.SearchEntry):
         if self._search_timeout_id:
@@ -431,33 +506,19 @@ class NotesOverview(Gtk.Box):
         else:
             self.parent_window.switch_to_editor()
 
-    def _filter_notes(self, search_text: str):
-        query = search_text.strip().lower()
-        if not query:
-            self.is_searching = False
-            if self.new_note_child:
-                self.new_note_child.set_visible(True)
+    def _reset_flow_box_visibility(self, flow_box: Gtk.FlowBox):
+        child = flow_box.get_first_child()
+        while child:
+            child.set_visible(True)
+            if isinstance(child, Gtk.FlowBoxChild):
+                widget = child.get_child()
+                if isinstance(widget, NoteCard):
+                    widget.set_highlighted("")
+            child = child.get_next_sibling()
 
-            child = self.flow_box.get_first_child()
-            while child:
-                child.set_visible(True)
-                if isinstance(child, Gtk.FlowBoxChild):
-                    widget = child.get_child()
-                    if isinstance(widget, NoteCard):
-                        widget.set_highlighted("")
-                child = child.get_next_sibling()
-
-            self.stack.set_visible_child_name("grid")
-            return
-
-        self.is_searching = True
-        if self.new_note_child:
-            self.new_note_child.set_visible(False)
-
-        terms = query.split()
+    def _filter_flow_box(self, flow_box: Gtk.FlowBox, query: str, terms: list[str]) -> int:
         match_count = 0
-
-        child = self.flow_box.get_first_child()
+        child = flow_box.get_first_child()
         while child:
             if isinstance(child, Gtk.FlowBoxChild):
                 widget = child.get_child()
@@ -467,20 +528,47 @@ class NotesOverview(Gtk.Box):
                         match_count += 1
                         child.set_visible(True)
 
-                        # Generate matched snippet if present in body
                         offset = first_match_offset(entry["content"], entry["low_content"], terms)
-                        snippet = None
-                        if offset != -1:
-                            snippet = build_snippet(entry["content"], query, offset)
+                        snippet = build_snippet(entry["content"], query, offset) if offset != -1 else None
                         widget.set_highlighted(query, snippet)
                     else:
                         child.set_visible(False)
             child = child.get_next_sibling()
+        return match_count
 
-        if match_count == 0:
+    def _filter_notes(self, search_text: str):
+        query = search_text.strip().lower()
+        if not query:
+            self.is_searching = False
+            if self.new_note_child:
+                self.new_note_child.set_visible(True)
+
+            self._reset_flow_box_visibility(self.pinned_flow_box)
+            self._reset_flow_box_visibility(self.flow_box)
+
+            has_pinned = self.pinned_flow_box.get_first_child() is not None
+            self.pinned_section.set_visible(has_pinned)
+            self.notes_header.set_visible(has_pinned)
+            self.stack.set_visible_child_name("grid")
+            GLib.idle_add(self._scroll_to_bottom)
+            return
+
+        self.is_searching = True
+        if self.new_note_child:
+            self.new_note_child.set_visible(False)
+
+        terms = query.split()
+        pinned_matches = self._filter_flow_box(self.pinned_flow_box, query, terms)
+        queue_matches = self._filter_flow_box(self.flow_box, query, terms)
+
+        self.pinned_section.set_visible(pinned_matches > 0)
+        self.notes_header.set_visible(pinned_matches > 0 and queue_matches > 0)
+
+        if pinned_matches + queue_matches == 0:
             self.stack.set_visible_child_name("empty")
         else:
             self.stack.set_visible_child_name("grid")
+            GLib.idle_add(self._scroll_to_top)
 
     def on_child_activated(self, flow_box: Gtk.FlowBox, child: Gtk.FlowBoxChild):
         widget = child.get_child()
@@ -518,7 +606,6 @@ class NotesOverview(Gtk.Box):
         self.flow_box.remove(source_child)
         self.flow_box.insert(source_child, target_idx)
 
-        # Update metadata order and carousel
         self._sync_order_from_flowbox()
 
     def _sync_order_from_flowbox(self):
@@ -536,13 +623,14 @@ class NotesOverview(Gtk.Box):
         self.parent_window.reorder_carousel_to_match_notes(ordered_files)
 
     def get_first_visible_note_card(self) -> NoteCard | None:
-        child = self.flow_box.get_first_child()
-        while child:
-            if child.get_visible() and isinstance(child, Gtk.FlowBoxChild):
-                w = child.get_child()
-                if isinstance(w, NoteCard):
-                    return w
-            child = child.get_next_sibling()
+        for flow_box in (self.pinned_flow_box, self.flow_box):
+            child = flow_box.get_first_child()
+            while child:
+                if child.get_visible() and isinstance(child, Gtk.FlowBoxChild):
+                    w = child.get_child()
+                    if isinstance(w, NoteCard):
+                        return w
+                child = child.get_next_sibling()
         return None
 
     def on_key_pressed(self, controller: Gtk.EventControllerKey, keyval: int, keycode: int, state: Gdk.ModifierType) -> bool:

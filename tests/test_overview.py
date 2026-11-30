@@ -67,6 +67,16 @@ class TestOverview(unittest.TestCase):
         self.assertEqual(card.preview_text, "My preview text")
         self.assertTrue(card.is_pinned)
         self.assertTrue(card.pin_icon.get_visible())
+        self.assertTrue(card.has_css_class("pinned-note"))
+        self.assertTrue(card.pin_icon.has_css_class("accent"))
+        # Pinned cards must not attach DnD controllers (immovable)
+        ctrls = card.observe_controllers()
+        dnd_ctrls = [
+            ctrls.get_item(i)
+            for i in range(ctrls.get_n_items())
+            if isinstance(ctrls.get_item(i), (Gtk.DragSource, Gtk.DropTarget))
+        ]
+        self.assertEqual(len(dnd_ctrls), 0)
 
         # Test highlighting
         card.set_highlighted("Title")
@@ -122,6 +132,64 @@ class TestOverview(unittest.TestCase):
         self.assertIn("note_order", self.mock_window.metadata)
         self.mock_window.save_metadata.assert_called_once()
         self.mock_window.reorder_carousel_to_match_notes.assert_called_once()
+
+    def test_populate_queue_order_and_pinned_separation(self):
+        import tempfile
+        import time
+        from whisp.config import config
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_path = Path(tmpdir)
+            old_note = tmp_path / "old.md"
+            new_note = tmp_path / "new.md"
+            pinned_note = tmp_path / "pinned.md"
+
+            old_note.write_text("# Old Note\nFirst", encoding="utf-8")
+            new_note.write_text("# New Note\nSecond", encoding="utf-8")
+            pinned_note.write_text("# Pinned Note\nImportant", encoding="utf-8")
+
+            now = time.time()
+            os.utime(old_note, (now - 100, now - 100))
+            os.utime(new_note, (now - 10, now - 10))
+            os.utime(pinned_note, (now - 50, now - 50))
+
+            self.mock_window.metadata = {"pinned.md": {"pinned": True}}
+            self.mock_window.get_current_editor.return_value = None
+
+            orig_data_dir = config.config_data.get("data_dir")
+            try:
+                config.config_data["data_dir"] = str(tmp_path)
+                self.overview.populate()
+            finally:
+                if orig_data_dir is not None:
+                    config.config_data["data_dir"] = orig_data_dir
+
+            # Pinned section visible with 1 pinned card
+            self.assertTrue(self.overview.pinned_section.get_visible())
+            self.assertTrue(self.overview.notes_header.get_visible())
+            pinned_children = []
+            c = self.overview.pinned_flow_box.get_first_child()
+            while c:
+                pinned_children.append(c.get_child())
+                c = c.get_next_sibling()
+            self.assertEqual(len(pinned_children), 1)
+            self.assertEqual(pinned_children[0].file_path.name, "pinned.md")
+
+            # Main queue ordered oldest -> newest, with NewNoteCard at the end (right of latest)
+            queue_children = []
+            c = self.overview.flow_box.get_first_child()
+            while c:
+                queue_children.append(c.get_child())
+                c = c.get_next_sibling()
+            self.assertEqual(len(queue_children), 3)
+            self.assertEqual(queue_children[0].file_path.name, "old.md")
+            self.assertEqual(queue_children[1].file_path.name, "new.md")
+            self.assertIsInstance(queue_children[2], NewNoteCard)
+
+            # First visible card lookup checks pinned first, then queue
+            first_card = self.overview.get_first_visible_note_card()
+            self.assertIsNotNone(first_card)
+            self.assertEqual(first_card.file_path.name, "pinned.md")
 
 
 if __name__ == "__main__":

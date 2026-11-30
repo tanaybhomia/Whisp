@@ -1,6 +1,7 @@
 import re
 from gi.repository import GLib, Pango
 from whisp.config import config
+from whisp.text_search import compile_find_pattern
 
 class MarkdownHighlighter:
     def __init__(self, buffer, textview=None, editor=None):
@@ -8,6 +9,10 @@ class MarkdownHighlighter:
         self.editor = editor
         self.textview = textview or (editor.textview if editor else None)
         self.search_term = ""
+        self.search_regex = False
+        self.search_case_sensitive = False
+        self.search_whole_word = False
+        self.active_match_span = None
         self.create_tags()
         self.buffer.connect("changed", self.on_changed)
         self.buffer.connect("notify::cursor-position", self.on_cursor_moved)
@@ -52,24 +57,56 @@ class MarkdownHighlighter:
         self.tag_invisible = self.buffer.create_tag("invisible", invisible=True)
 
         self.tag_search = self.buffer.create_tag("search_match", background="#f9f06b", foreground="#000000")
+        self.tag_search_active = self.buffer.create_tag("search_match_active", background="#ffbe6f", foreground="#000000")
 
-    def set_search_term(self, term):
+    def set_search_term(
+        self,
+        term,
+        regex=False,
+        case_sensitive=False,
+        whole_word=False,
+        active_span=None,
+    ):
         self.search_term = term or ""
+        self.search_regex = bool(regex)
+        self.search_case_sensitive = bool(case_sensitive)
+        self.search_whole_word = bool(whole_word)
+        self.active_match_span = active_span
         self.highlight_search()
 
     def highlight_search(self):
         start, end = self.buffer.get_bounds()
         self.buffer.remove_tag(self.tag_search, start, end)
+        self.buffer.remove_tag(self.tag_search_active, start, end)
         if not self.search_term:
+            return
+        pattern, _ = compile_find_pattern(
+            self.search_term,
+            regex=self.search_regex,
+            case_sensitive=self.search_case_sensitive,
+            whole_word=self.search_whole_word,
+        )
+        if pattern is None:
             return
         # Tag only the viewport (+margin); the editor re-runs this on scroll.
         lo, hi = self._search_scan_range()
+        lo.set_line_offset(0)
         base = lo.get_offset()
         text = self.buffer.get_text(lo, hi, True)
-        for m in re.finditer(re.escape(self.search_term), text, re.IGNORECASE):
-            s_iter = self.buffer.get_iter_at_offset(base + m.start())
-            e_iter = self.buffer.get_iter_at_offset(base + m.end())
+        for m in pattern.finditer(text):
+            s_off, e_off = m.span()
+            if e_off <= s_off:
+                continue
+            s_iter = self.buffer.get_iter_at_offset(base + s_off)
+            e_iter = self.buffer.get_iter_at_offset(base + e_off)
             self.buffer.apply_tag(self.tag_search, s_iter, e_iter)
+
+        if self.active_match_span is not None:
+            a_start, a_end = self.active_match_span
+            if a_end > a_start:
+                s_iter = self.buffer.get_iter_at_offset(a_start)
+                e_iter = self.buffer.get_iter_at_offset(a_end)
+                self.buffer.apply_tag(self.tag_search_active, s_iter, e_iter)
 
     def _search_scan_range(self):
         tv = self.textview

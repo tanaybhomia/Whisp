@@ -30,6 +30,7 @@ class Config:
         "win.nav-next": ["<Ctrl>bracketright"],
         "win.nav-prev": ["<Ctrl>bracketleft"],
         "win.search": ["<Ctrl>f"],
+        "win.find-in-note": ["<Ctrl><Shift>f"],
         "win.pin-note": ["<Ctrl><Shift>p"],
         "win.nav-first": ["<Alt>f"],
         "win.nav-last": ["<Alt>l"],

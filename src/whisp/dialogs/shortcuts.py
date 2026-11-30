@@ -54,6 +54,12 @@ SHORTCUTS_XML = """
         </child>
         <child>
           <object class="AdwShortcutsItem">
+            <property name="title">Find in Current Note</property>
+            <property name="action-name">win.find-in-note</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwShortcutsItem">
             <property name="title">Delete Note</property>
             <property name="action-name">win.delete-note</property>
           </object>

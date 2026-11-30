@@ -26,6 +26,7 @@ whisp_sources = [
   'whisp/search_provider.py',
   'whisp/search_popover.py',
   'whisp/overview.py',
+  'whisp/find_bar.py',
   'whisp/stats.py',
 ]
 

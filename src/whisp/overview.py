@@ -291,6 +291,7 @@ class NotesOverview(Gtk.Box):
         # Grid view inside ScrolledWindow
         self.scrolled = Gtk.ScrolledWindow()
         self.scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.scrolled.set_propagate_natural_width(False)
         self.scrolled.set_vexpand(True)
         self.scrolled.set_hexpand(True)
 

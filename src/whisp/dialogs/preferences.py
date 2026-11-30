@@ -320,6 +320,7 @@ class PreferencesDialog(Adw.PreferencesDialog):
             _("Application"): {
                 "win.new-note": _("New Note"),
                 "win.search": _("Search Notes"),
+                "win.find-in-note": _("Find in Current Note"),
                 "win.preferences": _("Preferences"),
                 "win.show-shortcuts": _("Show Shortcuts"),
                 "win.slate-mode": _("Toggle Slate Mode"),

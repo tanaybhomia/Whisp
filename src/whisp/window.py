@@ -12,6 +12,7 @@ from whisp.editor import NoteEditor
 from whisp.stats import tracker
 from whisp.search_popover import NoteSearchPopover, NoteListBoxRow
 from whisp.overview import NotesOverview
+from whisp.find_bar import FindBar
 from whisp.dialogs import (
     WhatsNewWindow,
     show_shortcuts_dialog,
@@ -156,6 +157,10 @@ class WhispWindow(Adw.ApplicationWindow):
         search_action.connect("activate", self.on_search_shortcut)
         self.add_action(search_action)
 
+        find_action = Gio.SimpleAction.new("find-in-note", None)
+        find_action.connect("activate", self.on_find_in_note)
+        self.add_action(find_action)
+
         pin_note_action = Gio.SimpleAction.new("pin-note", None)
         pin_note_action.connect("activate", self.on_pin_note)
         self.add_action(pin_note_action)
@@ -282,6 +287,7 @@ class WhispWindow(Adw.ApplicationWindow):
         main_menu.append_item(theme_item)
         
         export_section = Gio.Menu()
+        export_section.append(_("Find in Current Note"), "win.find-in-note")
         export_section.append(_("Export Note"), "win.export-note")
         main_menu.append_section(None, export_section)
         
@@ -365,6 +371,14 @@ class WhispWindow(Adw.ApplicationWindow):
         self.view_stack.add_named(self.overview, "overview")
         self.view_stack.set_visible_child_name("editor")
         self.toolbar_view.set_content(self.view_stack)
+
+        # Bottom In-Note Find Bar (gedit-style)
+        self.find_bar = FindBar(self)
+        self.toolbar_view.add_bottom_bar(self.find_bar)
+
+        win_key_ctrl = Gtk.EventControllerKey.new()
+        win_key_ctrl.connect("key-pressed", self.on_window_key_pressed)
+        self.add_controller(win_key_ctrl)
 
         # Wheel paging is reimplemented in on_carousel_scroll; touchpad is untouched.
         self.carousel.set_allow_scroll_wheel(False)
@@ -962,8 +976,11 @@ class WhispWindow(Adw.ApplicationWindow):
         editor = carousel.get_nth_page(int(round(float(index))))
         for i in range(carousel.get_n_pages()):
             page = cast(NoteEditor, carousel.get_nth_page(i))
-            if page != editor and getattr(page, "is_autopaste_active", False):
-                page.stop_autopaste(silent=False)
+            if page != editor:
+                if getattr(page, "is_autopaste_active", False):
+                    page.stop_autopaste(silent=False)
+                if hasattr(page, "set_search_highlight"):
+                    page.set_search_highlight("")
         if editor:
             fname = editor.file_path.name
             is_pinned = self.metadata.get(fname, {}).get("pinned", False)
@@ -977,8 +994,13 @@ class WhispWindow(Adw.ApplicationWindow):
                 self._ignore_wysiwyg_toggle = True
                 self.wysiwyg_btn.set_active(is_wysiwyg)
                 self._ignore_wysiwyg_toggle = False
+
+            if hasattr(self, "find_bar"):
+                self.find_bar.on_active_editor_changed()
             
             if hasattr(self, "view_stack") and self.view_stack.get_visible_child_name() == "overview":
+                pass
+            elif hasattr(self, "find_bar") and self.find_bar.get_reveal_child() and self.find_bar.search_entry.has_focus():
                 pass
             else:
                 GLib.idle_add(lambda: [editor.textview.grab_focus(), False][-1])
@@ -1021,6 +1043,8 @@ class WhispWindow(Adw.ApplicationWindow):
             self.switch_to_editor()
 
     def switch_to_overview(self):
+        if hasattr(self, "find_bar") and self.find_bar.get_reveal_child():
+            self.find_bar.close_find()
         if not self.search_bar.get_search_mode():
             self.search_bar.set_search_mode(True)
             return
@@ -1047,6 +1071,22 @@ class WhispWindow(Adw.ApplicationWindow):
     def on_search_shortcut(self, action=None, param=None):
         current_mode = self.search_bar.get_search_mode()
         self.search_bar.set_search_mode(not current_mode)
+
+    def on_find_in_note(self, action=None, param=None):
+        if hasattr(self, "view_stack") and self.view_stack.get_visible_child_name() != "editor":
+            self.switch_to_editor()
+        if hasattr(self, "find_bar"):
+            self.find_bar.open_find()
+
+    def on_window_key_pressed(self, controller, keyval, keycode, state) -> bool:
+        if keyval == Gdk.KEY_Escape:
+            if hasattr(self, "find_bar") and self.find_bar.get_reveal_child():
+                if self.find_bar.options_popover.get_visible():
+                    self.find_bar.options_popover.popdown()
+                    return True
+                self.find_bar.close_find()
+                return True
+        return False
 
     def open_search(self, terms):
         """Open the Notes Overview, pre-filled with the given terms."""
@@ -1267,6 +1307,23 @@ class WhispWindow(Adw.ApplicationWindow):
         .whisp-new-note-card:hover .whisp-shortcut-badge {{
             background-color: alpha(@accent_color, 0.14);
             color: @accent_color;
+        }}
+        .whisp-find-bar {{
+            background-color: @headerbar_bg_color;
+            border-top: 1px solid @borders;
+            padding: 6px 8px;
+        }}
+        .whisp-find-entry {{
+            min-width: 80px;
+        }}
+        .whisp-find-btn {{
+            min-width: 28px;
+            min-height: 28px;
+            padding: 4px;
+        }}
+        .whisp-find-count {{
+            padding: 0 4px;
+            font-variant-numeric: tabular-nums;
         }}
         """
         try:

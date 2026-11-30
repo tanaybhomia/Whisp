@@ -549,6 +549,10 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
             if self.autocomplete_box.get_visible():
                 self.autocomplete_box.set_visible(False)
                 return True
+            win = getattr(self, "window", None)
+            if win is not None and hasattr(win, "find_bar") and win.find_bar.get_reveal_child():
+                win.find_bar.close_find()
+                return True
                 
         if keyval == Gdk.KEY_Down and self.autocomplete_box.get_visible():
             row = self.autocomplete_list.get_selected_row()
@@ -700,8 +704,21 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
         else:
             self.last_word_count = 0
 
-    def set_search_highlight(self, term):
-        self.highlighter.set_search_term(term)
+    def set_search_highlight(
+        self,
+        term,
+        regex=False,
+        case_sensitive=False,
+        whole_word=False,
+        active_span=None,
+    ):
+        self.highlighter.set_search_term(
+            term,
+            regex=regex,
+            case_sensitive=case_sensitive,
+            whole_word=whole_word,
+            active_span=active_span,
+        )
 
     def on_editor_scrolled(self, vadj):
         # Throttle (not debounce) so highlights refresh during a continuous scroll.

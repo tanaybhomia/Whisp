@@ -224,6 +224,36 @@ class TestOverview(unittest.TestCase):
         self.tab_overview.set_open(False)
         self.mock_window.on_new_note.assert_called_once_with(animate=False)
 
+    def test_populate_preserves_existing_pages_when_order_unchanged(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_path = Path(tmpdir)
+            n1 = tmp_path / "a.md"
+            n2 = tmp_path / "b.md"
+            n1.write_text("# First\nBody A", encoding="utf-8")
+            n2.write_text("# Second\nBody B", encoding="utf-8")
+
+            now = time.time()
+            os.utime(n1, (now - 20, now - 20))
+            os.utime(n2, (now - 10, now - 10))
+
+            orig_data_dir = config.config_data.get("data_dir")
+            try:
+                config.config_data["data_dir"] = str(tmp_path)
+                self.overview.populate()
+                p0_first = self.overview.tab_view.get_nth_page(0)
+                p1_first = self.overview.tab_view.get_nth_page(1)
+
+                n2.write_text("# Second Edited\nUpdated B", encoding="utf-8")
+                os.utime(n2, (now - 5, now - 5))
+                self.overview.populate()
+
+                self.assertIs(self.overview.tab_view.get_nth_page(0), p0_first)
+                self.assertIs(self.overview.tab_view.get_nth_page(1), p1_first)
+                self.assertEqual(p1_first.get_title(), "Second Edited")
+            finally:
+                if orig_data_dir is not None:
+                    config.config_data["data_dir"] = orig_data_dir
+
 
 if __name__ == "__main__":
     unittest.main()

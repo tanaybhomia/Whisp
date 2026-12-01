@@ -980,6 +980,8 @@ class WhispWindow(Adw.ApplicationWindow):
             self._ignore_pin_toggle = True
             self.pin_btn.set_active(is_pinned)
             self._ignore_pin_toggle = False
+            if hasattr(self, "overview"):
+                self.overview.sync_selected_editor(editor)
             
             scope = config.get("wysiwyg_scope", "global")
             if scope == "per_note":

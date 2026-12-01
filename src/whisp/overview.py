@@ -19,16 +19,10 @@ if TYPE_CHECKING:
     from whisp.editor import NoteEditor
 
 
-def extract_note_preview(content: str, max_lines: int = 12) -> tuple[str, str]:
-    """Extract clean title and multi-line body preview without markdown markers."""
-    if not content.strip():
-        return (_("New Note"), "")
-    lines = content.strip().split("\n")
-    first_line = lines[0].strip()
-    title = re.sub(r"^#+\s*", "", first_line).strip() or _("Untitled Note")
-
+def _clean_body_lines(lines: list[str]) -> list[str]:
+    """Strip common markdown markers from non-empty body lines."""
     body_lines = []
-    for line in lines[1:]:
+    for line in lines:
         clean = line.strip()
         if not clean:
             continue
@@ -38,10 +32,91 @@ def extract_note_preview(content: str, max_lines: int = 12) -> tuple[str, str]:
         clean = re.sub(r"\*\*|__|~~|`", "", clean)
         if clean:
             body_lines.append(clean)
-        if len(body_lines) >= max_lines:
-            break
+    return body_lines
 
-    return title, "\n".join(body_lines)
+
+def _search_terms(query: str) -> list[str]:
+    """Return search phrase and non-empty tokens ordered longest-first for highlighting."""
+    q = query.strip()
+    if not q:
+        return []
+    terms = [q]
+    tokens = [t for t in q.split() if t]
+    for tok in tokens:
+        if tok.lower() != q.lower():
+            terms.append(tok)
+    return sorted(dict.fromkeys(terms), key=len, reverse=True)
+
+
+def highlight_pango_markup(text: str, query: str) -> str:
+    """Return Pango-escaped text with case-insensitive query matches highlighted in yellow."""
+    q = query.strip()
+    if not q or not text:
+        return GLib.markup_escape_text(text, -1)
+
+    q_lower = q.lower()
+    if q_lower in text.lower():
+        pattern = re.compile(re.escape(q), re.IGNORECASE)
+    else:
+        tokens = [t for t in q.split() if t]
+        if not tokens:
+            return GLib.markup_escape_text(text, -1)
+        pattern = re.compile("|".join(re.escape(t) for t in sorted(tokens, key=len, reverse=True)), re.IGNORECASE)
+
+    parts: list[str] = []
+    last_end = 0
+    for match in pattern.finditer(text):
+        if match.start() > last_end:
+            parts.append(GLib.markup_escape_text(text[last_end:match.start()], -1))
+        matched_text = GLib.markup_escape_text(match.group(0), -1)
+        parts.append(f'<span background="#f5c211" foreground="#000000" weight="bold">{matched_text}</span>')
+        last_end = match.end()
+
+    if last_end < len(text):
+        parts.append(GLib.markup_escape_text(text[last_end:], -1))
+    return "".join(parts)
+
+
+def extract_note_preview(content: str, max_lines: int = 12, query: str = "") -> tuple[str, str]:
+    """Extract clean title and multi-line body preview, centered around query matches when given."""
+    if not content.strip():
+        return (_("New Note"), "")
+    lines = content.strip().split("\n")
+    first_line = lines[0].strip()
+    title = re.sub(r"^#+\s*", "", first_line).strip() or _("Untitled Note")
+
+    body_lines = _clean_body_lines(lines[1:])
+    q = query.strip()
+    if q and body_lines:
+        terms = _search_terms(q)
+        match_idx = None
+        match_pos = 0
+        for idx, line in enumerate(body_lines):
+            lower_line = line.lower()
+            for term in terms:
+                pos = lower_line.find(term.lower())
+                if pos != -1:
+                    match_idx = idx
+                    match_pos = pos
+                    break
+            if match_idx is not None:
+                break
+
+        if match_idx is not None:
+            matched_line = body_lines[match_idx]
+            if match_pos > 110:
+                snippet_start = max(0, match_pos - 40)
+                body_lines = list(body_lines)
+                body_lines[match_idx] = "…" + matched_line[snippet_start:].lstrip()
+            start_idx = 0
+            if match_idx >= max_lines or match_idx > 2:
+                start_idx = max(0, match_idx - 1)
+            selected = body_lines[start_idx : start_idx + max_lines]
+            if start_idx > 0 and selected and not selected[0].startswith("…"):
+                selected[0] = "… " + selected[0]
+            return title, "\n".join(selected)
+
+    return title, "\n".join(body_lines[:max_lines])
 
 
 def _find_descendant(widget: Gtk.Widget, widget_type: type):
@@ -57,16 +132,63 @@ def _find_descendant(widget: Gtk.Widget, widget_type: type):
     return None
 
 
+def _find_descendants_by_type_name(widget: Gtk.Widget, type_name_part: str) -> list[Gtk.Widget]:
+    """Locate all descendant widgets whose GType/Python class name contains type_name_part."""
+    matches: list[Gtk.Widget] = []
+    if type_name_part in type(widget).__name__:
+        matches.append(widget)
+    child = widget.get_first_child()
+    while child:
+        matches.extend(_find_descendants_by_type_name(child, type_name_part))
+        child = child.get_next_sibling()
+    return matches
+
+
+def _find_in_overview_chrome(tab_overview: Adw.TabOverview, widget_type: type):
+    """Locate a widget of widget_type inside Adw.TabOverview's own UI, skipping user child."""
+    user_child = tab_overview.get_child()
+    user_bin = user_child.get_parent() if user_child is not None else None
+    child = tab_overview.get_first_child()
+    while child:
+        if child is not user_child and child is not user_bin:
+            found = _find_descendant(child, widget_type)
+            if found is not None:
+                return found
+        child = child.get_next_sibling()
+    return None
+
+
+def _find_overview_scrolled_window(tab_overview: Adw.TabOverview) -> Gtk.ScrolledWindow | None:
+    """Locate Adw.TabOverview's grid ScrolledWindow inside its internal chrome."""
+    user_child = tab_overview.get_child()
+    user_bin = user_child.get_parent() if user_child is not None else None
+    child = tab_overview.get_first_child()
+    while child:
+        if child is not user_child and child is not user_bin:
+            for sw in _find_descendants_by_type_name(child, "ScrolledWindow"):
+                if isinstance(sw, Gtk.ScrolledWindow):
+                    inner = sw.get_child()
+                    if inner is not None and "AdwTabOverviewScrollable" in type(inner).__name__:
+                        return sw
+        child = child.get_next_sibling()
+    return None
+
+
 class NoteThumbnail(Gtk.Box):
     """Lightweight paper-styled page rendered inside Adw.TabOverview thumbnails."""
 
-    def __init__(self, title: str, preview: str):
+    def __init__(self, title: str, preview: str, raw_content: str = ""):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.add_css_class("editor-textview")
         self.add_css_class(f"paper-{config.get('paper_theme', 'blank')}")
         self.add_css_class("whisp-note-thumbnail")
         self.set_vexpand(True)
         self.set_hexpand(True)
+
+        self._title = title
+        self._preview = preview
+        self._raw_content = raw_content
+        self._query = ""
 
         self.title_label = Gtk.Label(label=title, xalign=0)
         self.title_label.add_css_class("whisp-note-thumbnail-title")
@@ -85,9 +207,35 @@ class NoteThumbnail(Gtk.Box):
         self.body_label.set_vexpand(True)
         self.append(self.body_label)
 
-    def set_content(self, title: str, preview: str) -> None:
-        self.title_label.set_text(title)
-        self.body_label.set_text(preview)
+    def _render_labels(self) -> None:
+        q = self._query.strip()
+        if q:
+            if self._raw_content:
+                title, preview = extract_note_preview(self._raw_content, query=q)
+            else:
+                title, preview = self._title, self._preview
+            self.title_label.set_markup(highlight_pango_markup(title, q))
+            self.body_label.set_markup(highlight_pango_markup(preview, q))
+        else:
+            self.title_label.set_use_markup(False)
+            self.title_label.set_text(self._title)
+            self.body_label.set_use_markup(False)
+            self.body_label.set_text(self._preview)
+
+    def set_content(self, title: str, preview: str, raw_content: str = "") -> None:
+        self._title = title
+        self._preview = preview
+        if raw_content or not self._raw_content:
+            self._raw_content = raw_content
+        self._render_labels()
+
+    def set_search_query(self, query: str) -> bool:
+        """Update displayed snippet/highlighting for query; return True if query changed."""
+        if query == self._query:
+            return False
+        self._query = query
+        self._render_labels()
+        return True
 
     def apply_paper_theme(self) -> None:
         for theme in ("blank", "dotted", "grid"):
@@ -113,15 +261,131 @@ class NotesOverview:
         self._creating_tab = False
         self._page_selected_in_overview = False
         self._opened_from_blank = False
+        self._search_signals_connected = False
+        self._scroll_timeout_id: int | None = None
+        self._focus_timeout_id: int | None = None
 
         self.tab_view.connect("page-reordered", self._on_page_reordered)
         self.tab_view.connect("close-page", self._on_close_page)
         self.tab_view.connect("notify::selected-page", self._on_selected_page_changed)
         self.tab_overview.connect("create-tab", self._on_create_tab)
         self.tab_overview.connect("notify::open", self._on_overview_open_changed)
+        self._ensure_search_listeners()
+
+    def _ensure_search_listeners(self) -> None:
+        if self._search_signals_connected:
+            return
+        entry = _find_in_overview_chrome(self.tab_overview, Gtk.SearchEntry)
+        search_bar = _find_in_overview_chrome(self.tab_overview, Gtk.SearchBar)
+        if isinstance(entry, Gtk.SearchEntry):
+            entry.connect("search-changed", self._on_overview_search_changed)
+            entry.connect("notify::text", self._on_overview_search_changed)
+            if isinstance(search_bar, Gtk.SearchBar):
+                search_bar.connect("notify::search-mode-enabled", self._on_overview_search_mode_changed)
+            self._search_signals_connected = True
+
+    def _on_overview_search_changed(self, entry: Gtk.SearchEntry, *args) -> None:
+        query = entry.get_text() if self.tab_overview.get_open() else ""
+        self._apply_search_highlight(query)
+
+    def _on_overview_search_mode_changed(self, search_bar: Gtk.SearchBar, *args) -> None:
+        if not search_bar.get_search_mode():
+            self._apply_search_highlight("")
+
+    def _apply_search_highlight(self, query: str) -> None:
+        for i in range(self.tab_view.get_n_pages()):
+            page = self.tab_view.get_nth_page(i)
+            child = page.get_child()
+            if isinstance(child, NoteThumbnail) and child.set_search_query(query):
+                page.invalidate_thumbnail()
+
+    def _cancel_pending_scroll(self) -> None:
+        if self._scroll_timeout_id is not None:
+            GLib.source_remove(self._scroll_timeout_id)
+            self._scroll_timeout_id = None
+
+    def _cancel_pending_focus(self) -> None:
+        if self._focus_timeout_id is not None:
+            GLib.source_remove(self._focus_timeout_id)
+            self._focus_timeout_id = None
+
+    def _focus_editor_after_transition(self, editor: "NoteEditor | None") -> None:
+        if editor is None:
+            return
+        self._cancel_pending_focus()
+
+        def try_focus() -> bool:
+            if not self.tab_overview.get_open():
+                current = self.parent_window.get_current_editor()
+                find_bar = getattr(self.parent_window, "find_bar", None)
+                find_focused = bool(find_bar and find_bar.get_reveal_child() and find_bar.search_entry.has_focus())
+                if current == editor and not find_focused:
+                    editor.textview.grab_focus()
+            return False
+
+        GLib.idle_add(try_focus)
+
+        def after_anim() -> bool:
+            self._focus_timeout_id = None
+            return try_focus()
+
+        self._focus_timeout_id = GLib.timeout_add(280, after_anim)
+
+    def _schedule_scroll_to_active(self) -> None:
+        self._cancel_pending_scroll()
+        state = {"retries": 0}
+
+        def do_scroll() -> bool:
+            self._scroll_timeout_id = None
+            if not self.tab_overview.get_open():
+                return False
+            search_bar = _find_in_overview_chrome(self.tab_overview, Gtk.SearchBar)
+            if isinstance(search_bar, Gtk.SearchBar) and search_bar.get_search_mode():
+                return False
+
+            sw = _find_overview_scrolled_window(self.tab_overview)
+            if not isinstance(sw, Gtk.ScrolledWindow):
+                return False
+            vadj = sw.get_vadjustment()
+            upper = vadj.get_upper()
+            page_size = vadj.get_page_size()
+            if (page_size <= 0 or upper <= 0) and state["retries"] < 4:
+                state["retries"] += 1
+                self._scroll_timeout_id = GLib.timeout_add(50, do_scroll)
+                return False
+
+            if upper <= page_size:
+                return False
+
+            max_val = max(0.0, upper - page_size)
+            if self._opened_from_blank:
+                vadj.set_value(max_val)
+                return False
+
+            selected = self.tab_view.get_selected_page()
+            if selected is None:
+                return False
+
+            for thumb_widget in _find_descendants_by_type_name(sw, "AdwTabThumbnail"):
+                try:
+                    if thumb_widget.get_property("page") == selected:
+                        ok, rect = thumb_widget.compute_bounds(sw)
+                        if ok and rect.size.height > 0:
+                            abs_y = vadj.get_value() + rect.origin.y
+                            desired = abs_y + (rect.size.height - page_size) / 2.0
+                            vadj.set_value(max(0.0, min(desired, max_val)))
+                        break
+                except Exception:
+                    continue
+            return False
+
+        self._scroll_timeout_id = GLib.timeout_add(65, do_scroll)
 
     def open_overview(self, search_active: bool = False, initial_search: str | None = None) -> None:
         """Populate thumbnails, switch backing stack, and open native Adw.TabOverview."""
+        self._ensure_search_listeners()
+        self._cancel_pending_focus()
+
         if hasattr(self.parent_window, "find_bar") and self.parent_window.find_bar.get_reveal_child():
             self.parent_window.find_bar.close_find()
 
@@ -154,17 +418,28 @@ class NotesOverview:
 
         if search_active:
             self.activate_search(initial_search)
+        else:
+            search_bar = _find_in_overview_chrome(self.tab_overview, Gtk.SearchBar)
+            if isinstance(search_bar, Gtk.SearchBar) and search_bar.get_search_mode():
+                search_bar.set_search_mode(False)
+            entry = _find_in_overview_chrome(self.tab_overview, Gtk.SearchEntry)
+            if isinstance(entry, Gtk.SearchEntry) and entry.get_text():
+                entry.set_text("")
+            self._apply_search_highlight("")
+            self._schedule_scroll_to_active()
 
     def activate_search(self, initial_search: str | None = None) -> None:
         """Activate Adw.TabOverview's built-in search bar and optionally pre-fill query."""
-        search_bar = _find_descendant(self.tab_overview, Gtk.SearchBar)
+        self._ensure_search_listeners()
+        search_bar = _find_in_overview_chrome(self.tab_overview, Gtk.SearchBar)
         if isinstance(search_bar, Gtk.SearchBar):
             search_bar.set_search_mode(True)
-        entry = _find_descendant(self.tab_overview, Gtk.SearchEntry)
+        entry = _find_in_overview_chrome(self.tab_overview, Gtk.SearchEntry)
         if isinstance(entry, Gtk.SearchEntry):
             if initial_search is not None:
                 entry.set_text(initial_search)
                 entry.set_position(-1)
+            self._apply_search_highlight(entry.get_text())
             entry.grab_focus()
 
     def on_shown(self) -> None:
@@ -210,7 +485,7 @@ class NotesOverview:
                     content = entry.get("content", "")
 
                 title, preview = extract_note_preview(content)
-                thumb = NoteThumbnail(title, preview)
+                thumb = NoteThumbnail(title, preview, raw_content=content)
                 page = self.tab_view.append(thumb)
                 page.set_title(title)
                 page.set_keyword(content)
@@ -258,7 +533,7 @@ class NotesOverview:
         page.set_keyword(content)
         child = page.get_child()
         if isinstance(child, NoteThumbnail):
-            child.set_content(title, preview)
+            child.set_content(title, preview, raw_content=content)
 
     def refresh_paper_themes(self) -> None:
         for i in range(self.tab_view.get_n_pages()):
@@ -322,10 +597,20 @@ class NotesOverview:
         if tab_overview.get_open():
             return
 
+        self._cancel_pending_scroll()
         selected_page = self.tab_view.get_selected_page()
         selected_path = self._page_to_path.get(selected_page) if selected_page is not None else None
 
+        self._apply_search_highlight("")
+        search_bar = _find_in_overview_chrome(self.tab_overview, Gtk.SearchBar)
+        if isinstance(search_bar, Gtk.SearchBar) and search_bar.get_search_mode():
+            search_bar.set_search_mode(False)
+        entry = _find_in_overview_chrome(self.tab_overview, Gtk.SearchEntry)
+        if isinstance(entry, Gtk.SearchEntry) and entry.get_text():
+            entry.set_text("")
+
         if hasattr(self.parent_window, "view_stack"):
+            self.parent_window.view_stack.set_transition_type(Gtk.StackTransitionType.NONE)
             self.parent_window.view_stack.set_visible_child_name("editor")
 
         if getattr(self.parent_window, "is_slate_mode", False):
@@ -333,26 +618,26 @@ class NotesOverview:
 
         if self._creating_tab:
             self._creating_tab = False
-            # Remove the temporary placeholder page so TabButton count stays accurate
             if selected_page is not None and selected_page not in self._page_to_path:
                 self._populating = True
                 try:
                     self.tab_view.close_page(selected_page)
                 finally:
                     self._populating = False
-            self.parent_window.on_new_note()
+            self.parent_window.on_new_note(animate=False)
             n_pages = self.parent_window.carousel.get_n_pages()
             if n_pages > 0:
                 last_ed = cast("NoteEditor", self.parent_window.carousel.get_nth_page(n_pages - 1))
-                GLib.idle_add(lambda: [last_ed.textview.grab_focus(), False][-1])
+                self._focus_editor_after_transition(last_ed)
             return
 
         if selected_path is not None and (self._page_selected_in_overview or not self._opened_from_blank):
-            self.parent_window.open_note_at_match(selected_path, match_term="")
+            target = self.parent_window.open_note_at_match(selected_path, match_term="", animate=False)
+            if target is not None:
+                self._focus_editor_after_transition(target)
         else:
             editor = self.parent_window.get_current_editor()
-            if editor is not None:
-                GLib.idle_add(lambda: [editor.textview.grab_focus(), False][-1])
+            self._focus_editor_after_transition(editor)
 
     def _on_close_page(self, tab_view: Adw.TabView, page: Adw.TabPage) -> bool:
         """Handle clicking the close button on a card inside Adw.TabOverview."""

@@ -16,6 +16,7 @@ from gi.repository import Gtk, Adw
 from whisp.config import config
 from whisp.overview import (
     extract_note_preview,
+    highlight_pango_markup,
     NoteThumbnail,
     NotesOverview,
 )
@@ -180,6 +181,48 @@ class TestOverview(unittest.TestCase):
         self.assertIn("Updated body content", page.get_keyword())
         self.assertEqual(thumb.title_label.get_text(), "Live Title")
         self.assertEqual(thumb.body_label.get_text(), "Updated body content")
+
+    def test_search_highlighting_and_deep_snippet_extraction(self):
+        markup = highlight_pango_markup("Alpha <Beta> Gamma beta", "beta")
+        self.assertIn("&lt;", markup)
+        self.assertIn('<span background="#f5c211"', markup)
+        self.assertEqual(markup.count("background=\"#f5c211\""), 2)
+
+        lines = ["# Big Note"] + [f"Line {i}" for i in range(1, 25)] + ["Hidden needle here", "Line 26"]
+        content = "\n".join(lines)
+        title, preview = extract_note_preview(content, max_lines=12, query="needle")
+        self.assertEqual(title, "Big Note")
+        self.assertIn("Hidden needle here", preview)
+
+        thumb = NoteThumbnail("Big Note", "Line 1", raw_content=content)
+        changed = thumb.set_search_query("needle")
+        self.assertTrue(changed)
+        self.assertTrue(thumb.body_label.get_use_markup())
+        self.assertIn("needle", thumb.body_label.get_label())
+
+        thumb.set_search_query("")
+        self.assertFalse(thumb.body_label.get_use_markup())
+        self.assertEqual(thumb.body_label.get_text(), "Line 1")
+
+    def test_close_overview_jumps_without_carousel_animation(self):
+        path = Path("/tmp/jump_note.md")
+        thumb = NoteThumbnail("Jump Target", "Body")
+        page = self.overview.tab_view.append(thumb)
+        page.set_title("Jump Target")
+        self.overview._page_to_path[page] = path
+        self.overview._path_to_page[path.name] = page
+        self.tab_overview.set_open(True)
+        self.overview._opened_from_blank = False
+        self.overview._page_selected_in_overview = True
+        self.overview.tab_view.set_selected_page(page)
+        self.tab_overview.set_open(False)
+
+        self.mock_window.open_note_at_match.assert_called_once_with(path, match_term="", animate=False)
+
+        self.tab_overview.set_open(True)
+        self.overview._creating_tab = True
+        self.tab_overview.set_open(False)
+        self.mock_window.on_new_note.assert_called_once_with(animate=False)
 
 
 if __name__ == "__main__":

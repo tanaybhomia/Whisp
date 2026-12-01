@@ -241,12 +241,11 @@ class WhispWindow(Adw.ApplicationWindow):
 
         self.header_bar.pack_start(self.header_start_stack)
 
-        # Native Libadwaita TabButton showing note count and opening TabOverview
-        self.tab_btn = Adw.TabButton()
-        self.tab_btn.set_view(self.overview.tab_view)
-        self.tab_btn.set_tooltip_text(_("Notes Overview (Ctrl+F)"))
-        self.tab_btn.connect("clicked", lambda b: self.open_overview(search_active=False))
-        self.header_bar.pack_end(self.tab_btn)
+        # Overview Button (crisp icon replacing blurry TabButton count glyph)
+        self.overview_btn = Gtk.Button(icon_name="view-grid-symbolic")
+        self.overview_btn.set_tooltip_text(_("Notes Overview (Ctrl+F)"))
+        self.overview_btn.connect("clicked", lambda b: self.open_overview(search_active=False))
+        self.header_bar.pack_end(self.overview_btn)
 
 
         # Hamburger menu
@@ -826,10 +825,11 @@ class WhispWindow(Adw.ApplicationWindow):
                     
             self.toast_overlay.add_toast(Adw.Toast.new(_("Note moved to front")))
 
-    def on_new_note(self, action=None, param=None):
+    def on_new_note(self, action=None, param=None, animate: bool = True):
+        self.ensure_empty_note_at_end()
         n_pages = self.carousel.get_n_pages()
         if n_pages > 0:
-            self.carousel.scroll_to(self.carousel.get_nth_page(n_pages - 1), True)
+            self.carousel.scroll_to(self.carousel.get_nth_page(n_pages - 1), animate)
 
     def on_undo_delete(self, action=None, param=None):
         if not self.last_deleted_file:
@@ -1111,23 +1111,32 @@ class WhispWindow(Adw.ApplicationWindow):
         if empty_editor:
             self.carousel.reorder(empty_editor, self.carousel.get_n_pages() - 1)
 
-    def open_note_at_match(self, file_path, match_term="", match_index=None):
+    def open_note_at_match(self, file_path, match_term="", match_index=None, animate: bool = True):
         target: NoteEditor | None = None
         for i in range(self.carousel.get_n_pages()):
             editor = cast(NoteEditor, self.carousel.get_nth_page(i))
             if editor.file_path == file_path:
-                self.carousel.scroll_to(editor, True)
+                self.carousel.scroll_to(editor, animate)
                 target = editor
                 break
 
         if target is None:
-            target = self.add_note(file_path)
+            insert_idx = None
+            n_pages = self.carousel.get_n_pages()
+            if n_pages > 0:
+                last_ed = cast(NoteEditor, self.carousel.get_nth_page(n_pages - 1))
+                if last_ed.is_empty():
+                    insert_idx = max(0, n_pages - 1)
+            target = self.add_note(file_path, grab_focus=True, index=insert_idx)
+            if not animate and target is not None:
+                self.carousel.scroll_to(target, False)
 
         if match_index is not None and target:
             target.scroll_to_match(match_term, match_index)
 
         self.switch_to_editor()
         self.update_title()
+        return target
 
     def on_preferences(self, action=None, param=None):
         show_preferences_dialog(self)

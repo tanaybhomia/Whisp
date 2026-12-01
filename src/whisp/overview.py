@@ -264,22 +264,55 @@ class NotesOverview:
         self._page_selected_in_overview = False
         self._opened_from_blank = False
         self._search_signals_connected = False
+        self._chrome_customized = False
+        self._updating_overview_title = False
+        self._overview_title_widget: Adw.WindowTitle | None = None
         self._scroll_timeout_id: int | None = None
         self._focus_timeout_id: int | None = None
+        self._search_reset_timeout_id: int | None = None
 
         self.tab_view.connect("page-reordered", self._on_page_reordered)
         self.tab_view.connect("close-page", self._on_close_page)
         self.tab_view.connect("notify::selected-page", self._on_selected_page_changed)
+        self.tab_view.connect("notify::n-pages", self._on_n_pages_changed)
         self.tab_overview.connect("create-tab", self._on_create_tab)
         self.tab_overview.connect("notify::open", self._on_overview_open_changed)
         self._ensure_search_listeners()
         self._customize_overview_chrome()
 
+    def _sync_overview_title(self) -> None:
+        wt = self._overview_title_widget
+        if wt is None or self._updating_overview_title:
+            return
+        n = self.tab_view.get_n_pages()
+        desired = _("1 Note") if n == 1 else _("{count} Notes").format(count=n)
+        if wt.get_title() != desired:
+            self._updating_overview_title = True
+            try:
+                wt.set_title(desired)
+            finally:
+                self._updating_overview_title = False
+
+    def _on_n_pages_changed(self, *args) -> None:
+        self._sync_overview_title()
+
     def _customize_overview_chrome(self) -> None:
-        """Relabel Adw.TabOverview's built-in 'New Tab' button to 'New Note'."""
+        """Customize Adw.TabOverview labels/placeholders for notes."""
         btn_content = _find_in_overview_chrome(self.tab_overview, Adw.ButtonContent)
         if isinstance(btn_content, Adw.ButtonContent):
             btn_content.set_label(_("New _Note"))
+
+        entry = _find_in_overview_chrome(self.tab_overview, Gtk.SearchEntry)
+        if isinstance(entry, Gtk.SearchEntry):
+            entry.set_placeholder_text(_("Search notes"))
+
+        if not self._chrome_customized:
+            wt = _find_in_overview_chrome(self.tab_overview, Adw.WindowTitle)
+            if isinstance(wt, Adw.WindowTitle):
+                self._overview_title_widget = wt
+                wt.connect("notify::title", lambda *a: self._sync_overview_title())
+                self._chrome_customized = True
+        self._sync_overview_title()
 
     def _ensure_search_listeners(self) -> None:
         if self._search_signals_connected:
@@ -317,6 +350,31 @@ class NotesOverview:
         if self._focus_timeout_id is not None:
             GLib.source_remove(self._focus_timeout_id)
             self._focus_timeout_id = None
+
+    def _cancel_pending_search_reset(self) -> None:
+        if self._search_reset_timeout_id is not None:
+            GLib.source_remove(self._search_reset_timeout_id)
+            self._search_reset_timeout_id = None
+
+    def _reset_search_state(self) -> None:
+        self._apply_search_highlight("")
+        search_bar = _find_in_overview_chrome(self.tab_overview, Gtk.SearchBar)
+        if isinstance(search_bar, Gtk.SearchBar) and search_bar.get_search_mode():
+            search_bar.set_search_mode(False)
+        entry = _find_in_overview_chrome(self.tab_overview, Gtk.SearchEntry)
+        if isinstance(entry, Gtk.SearchEntry) and entry.get_text():
+            entry.set_text("")
+
+    def _schedule_search_reset(self) -> None:
+        self._cancel_pending_search_reset()
+
+        def reset_after_close() -> bool:
+            self._search_reset_timeout_id = None
+            if not self.tab_overview.get_open():
+                self._reset_search_state()
+            return False
+
+        self._search_reset_timeout_id = GLib.timeout_add(320, reset_after_close)
 
     def _focus_editor_after_transition(self, editor: "NoteEditor | None") -> None:
         if editor is None:
@@ -438,6 +496,7 @@ class NotesOverview:
         self._ensure_search_listeners()
         self._customize_overview_chrome()
         self._cancel_pending_focus()
+        self._cancel_pending_search_reset()
 
         if hasattr(self.parent_window, "find_bar") and self.parent_window.find_bar.get_reveal_child():
             self.parent_window.find_bar.close_find()
@@ -478,13 +537,7 @@ class NotesOverview:
 
         positioned = False
         if not search_active:
-            search_bar = _find_in_overview_chrome(self.tab_overview, Gtk.SearchBar)
-            if isinstance(search_bar, Gtk.SearchBar) and search_bar.get_search_mode():
-                search_bar.set_search_mode(False)
-            entry = _find_in_overview_chrome(self.tab_overview, Gtk.SearchEntry)
-            if isinstance(entry, Gtk.SearchEntry) and entry.get_text():
-                entry.set_text("")
-            self._apply_search_highlight("")
+            self._reset_search_state()
             positioned = self._scroll_overview_to_active_now()
 
         self.tab_overview.set_open(True)
@@ -750,19 +803,16 @@ class NotesOverview:
 
     def _on_overview_open_changed(self, tab_overview: Adw.TabOverview, param) -> None:
         if tab_overview.get_open():
+            self._cancel_pending_search_reset()
             return
 
         self._cancel_pending_scroll()
         selected_page = self.tab_view.get_selected_page()
         selected_path = self._page_to_path.get(selected_page) if selected_page is not None else None
 
-        self._apply_search_highlight("")
-        search_bar = _find_in_overview_chrome(self.tab_overview, Gtk.SearchBar)
-        if isinstance(search_bar, Gtk.SearchBar) and search_bar.get_search_mode():
-            search_bar.set_search_mode(False)
-        entry = _find_in_overview_chrome(self.tab_overview, Gtk.SearchEntry)
-        if isinstance(entry, Gtk.SearchEntry) and entry.get_text():
-            entry.set_text("")
+        # Keep search filter & highlights intact during the ~250ms zoom-in transition
+        # so Adw.TabOverview zooms out of the isolated searched card location.
+        self._schedule_search_reset()
 
         if hasattr(self.parent_window, "view_stack"):
             self.parent_window.view_stack.set_transition_type(Gtk.StackTransitionType.NONE)

@@ -119,6 +119,10 @@ class TestOverview(unittest.TestCase):
             self.assertEqual(p3.get_child().body_label.get_text(), "")
             self.assertFalse(p3.get_pinned())
 
+            wt = _find_in_overview_chrome(self.tab_overview, Adw.WindowTitle)
+            self.assertIsNotNone(wt)
+            self.assertEqual(wt.get_title(), "4 Notes")
+
     def test_reorder_updates_metadata_and_carousel(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             tmp_path = Path(tmpdir)
@@ -150,6 +154,14 @@ class TestOverview(unittest.TestCase):
         btn_content = _find_in_overview_chrome(self.tab_overview, Adw.ButtonContent)
         self.assertIsNotNone(btn_content)
         self.assertEqual(btn_content.get_label(), "New _Note")
+
+        entry = _find_in_overview_chrome(self.tab_overview, Gtk.SearchEntry)
+        self.assertIsNotNone(entry)
+        self.assertEqual(entry.get_placeholder_text(), "Search notes")
+
+        wt = _find_in_overview_chrome(self.tab_overview, Adw.WindowTitle)
+        self.assertIsNotNone(wt)
+        self.assertEqual(wt.get_title(), "0 Notes")
 
         p = self.overview._on_create_tab(self.tab_overview)
         self.assertIs(p, self.overview._draft_page)
@@ -223,11 +235,17 @@ class TestOverview(unittest.TestCase):
         self.overview._page_to_path[page] = path
         self.overview._path_to_page[path.name] = page
         self.tab_overview.set_open(True)
+        self.overview.activate_search("Jump")
         self.overview._opened_from_blank = False
         self.overview._page_selected_in_overview = True
         self.overview.tab_view.set_selected_page(page)
+
+        # Before close, search highlight is active on the matching thumbnail
+        self.assertTrue(thumb.title_label.get_use_markup())
         self.tab_overview.set_open(False)
 
+        # Cleanup timer is scheduled post-close rather than resetting before zoom starts
+        self.assertIsNotNone(self.overview._search_reset_timeout_id)
         self.mock_window.open_note_at_match.assert_called_once_with(path, match_term="", animate=False)
 
         self.tab_overview.set_open(True)

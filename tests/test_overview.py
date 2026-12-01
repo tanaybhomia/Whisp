@@ -17,6 +17,7 @@ from whisp.config import config
 from whisp.overview import (
     extract_note_preview,
     highlight_pango_markup,
+    _find_in_overview_chrome,
     NoteThumbnail,
     NotesOverview,
 )
@@ -94,13 +95,14 @@ class TestOverview(unittest.TestCase):
                 if orig_data_dir is not None:
                     config.config_data["data_dir"] = orig_data_dir
 
-            # 3 non-blank notes: pinned first, then old -> new
-            self.assertEqual(self.overview.tab_view.get_n_pages(), 3)
+            # 3 non-blank notes + persistent trailing Default card
+            self.assertEqual(self.overview.tab_view.get_n_pages(), 4)
             self.assertEqual(self.overview.tab_view.get_n_pinned_pages(), 1)
 
             p0 = self.overview.tab_view.get_nth_page(0)
             p1 = self.overview.tab_view.get_nth_page(1)
             p2 = self.overview.tab_view.get_nth_page(2)
+            p3 = self.overview.tab_view.get_nth_page(3)
 
             self.assertEqual(p0.get_title(), "Pinned Note")
             self.assertTrue(p0.get_pinned())
@@ -111,6 +113,11 @@ class TestOverview(unittest.TestCase):
             self.assertFalse(p1.get_pinned())
             self.assertEqual(p2.get_title(), "New Note")
             self.assertFalse(p2.get_pinned())
+            self.assertIs(p3, self.overview._draft_page)
+            self.assertEqual(p3.get_title(), "Default")
+            self.assertEqual(p3.get_child().title_label.get_text(), "")
+            self.assertEqual(p3.get_child().body_label.get_text(), "")
+            self.assertFalse(p3.get_pinned())
 
     def test_reorder_updates_metadata_and_carousel(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -140,9 +147,13 @@ class TestOverview(unittest.TestCase):
             self.mock_window.reorder_carousel_to_match_notes.assert_called_once_with(["note2.md", "note1.md"])
 
     def test_create_tab_and_close_page_without_confirmation(self):
+        btn_content = _find_in_overview_chrome(self.tab_overview, Adw.ButtonContent)
+        self.assertIsNotNone(btn_content)
+        self.assertEqual(btn_content.get_label(), "New _Note")
+
         p = self.overview._on_create_tab(self.tab_overview)
-        self.assertIsInstance(p, Adw.TabPage)
-        self.assertEqual(p.get_title(), "New Note")
+        self.assertIs(p, self.overview._draft_page)
+        self.assertEqual(p.get_title(), "Default")
         self.assertTrue(self.overview._creating_tab)
 
         # Simulate close_page on a real note when confirm_delete is False
@@ -250,6 +261,69 @@ class TestOverview(unittest.TestCase):
                 self.assertIs(self.overview.tab_view.get_nth_page(0), p0_first)
                 self.assertIs(self.overview.tab_view.get_nth_page(1), p1_first)
                 self.assertEqual(p1_first.get_title(), "Second Edited")
+            finally:
+                if orig_data_dir is not None:
+                    config.config_data["data_dir"] = orig_data_dir
+
+    def test_unsaved_live_note_appears_immediately_and_default_draft_promotes(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_path = Path(tmpdir)
+            existing = tmp_path / "existing.md"
+            existing.write_text("# Existing\nSaved content", encoding="utf-8")
+
+            mock_live_ed = MagicMock()
+            unsaved_path = tmp_path / "unsaved_draft.md"  # intentionally NOT written to disk yet
+            mock_live_ed.file_path = unsaved_path
+            mock_live_ed.is_empty.return_value = True
+            mock_live_ed.buffer.get_bounds.return_value = ("s", "e")
+            mock_live_ed.buffer.get_text.return_value = ""
+
+            self.mock_window.carousel.get_n_pages.return_value = 1
+            self.mock_window.carousel.get_nth_page.return_value = mock_live_ed
+
+            orig_data_dir = config.config_data.get("data_dir")
+            try:
+                config.config_data["data_dir"] = str(tmp_path)
+                self.overview.populate()
+                self.overview.sync_selected_editor(mock_live_ed)
+
+                # Selected card should be the trailing 'Default' draft page, not Existing
+                sel = self.overview.tab_view.get_selected_page()
+                self.assertIs(sel, self.overview._draft_page)
+                self.assertEqual(sel.get_title(), "Default")
+
+                # Typing into Default promotes it AND keeps a fresh trailing Default card
+                mock_live_ed.is_empty.return_value = False
+                mock_live_ed.buffer.get_text.return_value = "# Quick Thought\nWritten right now"
+                self.overview.update_editor_page(mock_live_ed)
+
+                self.assertIsNotNone(self.overview._draft_page)
+                self.assertIsNot(self.overview._draft_page, sel)
+                self.assertEqual(self.overview._draft_page.get_title(), "Default")
+                self.assertIn(unsaved_path.name, self.overview._path_to_page)
+                promoted_page = self.overview._path_to_page[unsaved_path.name]
+                self.assertIs(promoted_page, sel)
+                self.assertEqual(promoted_page.get_title(), "Quick Thought")
+                self.assertIn("Written right now", promoted_page.get_keyword())
+                self.assertEqual(self.overview.tab_view.get_n_pages(), 3)
+            finally:
+                if orig_data_dir is not None:
+                    config.config_data["data_dir"] = orig_data_dir
+
+    def test_closing_default_draft_card_is_blocked(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_path = Path(tmpdir)
+            (tmp_path / "one.md").write_text("# One\nBody", encoding="utf-8")
+            orig_data_dir = config.config_data.get("data_dir")
+            try:
+                config.config_data["data_dir"] = str(tmp_path)
+                self.overview.populate()
+                dp = self.overview._ensure_draft_page()
+                self.overview.tab_view.close_page(dp)
+                # Should remain open with a warning toast
+                self.assertIs(self.overview._draft_page, dp)
+                self.assertEqual(self.overview.tab_view.get_n_pages(), 2)
+                self.mock_window.toast_overlay.add_toast.assert_called()
             finally:
                 if orig_data_dir is not None:
                     config.config_data["data_dir"] = orig_data_dir

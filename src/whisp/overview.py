@@ -1,5 +1,6 @@
 import os
 import re
+import time
 from pathlib import Path
 from typing import cast, TYPE_CHECKING
 import gettext
@@ -257,6 +258,7 @@ class NotesOverview:
 
         self._page_to_path: dict[Adw.TabPage, Path] = {}
         self._path_to_page: dict[str, Adw.TabPage] = {}
+        self._draft_page: Adw.TabPage | None = None
         self._populating = False
         self._creating_tab = False
         self._page_selected_in_overview = False
@@ -271,6 +273,13 @@ class NotesOverview:
         self.tab_overview.connect("create-tab", self._on_create_tab)
         self.tab_overview.connect("notify::open", self._on_overview_open_changed)
         self._ensure_search_listeners()
+        self._customize_overview_chrome()
+
+    def _customize_overview_chrome(self) -> None:
+        """Relabel Adw.TabOverview's built-in 'New Tab' button to 'New Note'."""
+        btn_content = _find_in_overview_chrome(self.tab_overview, Adw.ButtonContent)
+        if isinstance(btn_content, Adw.ButtonContent):
+            btn_content.set_label(_("New _Note"))
 
     def _ensure_search_listeners(self) -> None:
         if self._search_signals_connected:
@@ -386,42 +395,76 @@ class NotesOverview:
 
         self._scroll_timeout_id = GLib.timeout_add(25, do_scroll)
 
+    def _ensure_draft_page(self) -> Adw.TabPage:
+        """Return (creating/moving to end if needed) the persistent trailing 'Default' card."""
+        if self._draft_page is not None:
+            n_pages = self.tab_view.get_n_pages()
+            last_idx = max(0, n_pages - 1)
+            if n_pages > 0 and self.tab_view.get_nth_page(last_idx) is not self._draft_page:
+                self._populating = True
+                try:
+                    self.tab_view.reorder_page(self._draft_page, last_idx)
+                finally:
+                    self._populating = False
+            return self._draft_page
+        self._populating = True
+        try:
+            thumb = NoteThumbnail("", "")
+            page = self.tab_view.append(thumb)
+            page.set_title(_("Default"))
+            page.set_live_thumbnail(True)
+            self._draft_page = page
+            return page
+        finally:
+            self._populating = False
+
     def sync_selected_editor(self, editor: "NoteEditor | None") -> None:
         """Keep TabView's selected page aligned with the active carousel editor."""
         if self.tab_overview.get_open() or editor is None or not editor.file_path:
             return
         if editor.is_empty():
-            return
-        page = self._path_to_page.get(Path(editor.file_path).name)
+            target_page = self._ensure_draft_page()
+        else:
+            target_page = self._path_to_page.get(Path(editor.file_path).name)
+        if target_page is not None and self.tab_view.get_selected_page() is not target_page:
+            self._populating = True
+            try:
+                self.tab_view.set_selected_page(target_page)
+            finally:
+                self._populating = False
+
+    def open_overview(self, search_active: bool = False, initial_search: str | None = None) -> None:
+        """Flush pending unsaved buffer, sync thumbnails, and open native Adw.TabOverview."""
+        self._ensure_search_listeners()
+        self._customize_overview_chrome()
+        self._cancel_pending_focus()
+
+        if hasattr(self.parent_window, "find_bar") and self.parent_window.find_bar.get_reveal_child():
+            self.parent_window.find_bar.close_find()
+
+        current_editor = self.parent_window.get_current_editor()
+        if current_editor is not None and not current_editor.is_empty():
+            save_tid = getattr(current_editor, "save_timeout_id", 0)
+            if save_tid:
+                GLib.source_remove(save_tid)
+                current_editor.save_file()
+
+        self.populate()
+
+        active_path = current_editor.file_path if current_editor else None
+        self._opened_from_blank = bool(current_editor and current_editor.is_empty())
+
+        if self._opened_from_blank:
+            page = self._ensure_draft_page()
+        else:
+            page = self._path_to_page.get(Path(active_path).name) if active_path is not None else None
+
         if page is not None and self.tab_view.get_selected_page() is not page:
             self._populating = True
             try:
                 self.tab_view.set_selected_page(page)
             finally:
                 self._populating = False
-
-    def open_overview(self, search_active: bool = False, initial_search: str | None = None) -> None:
-        """Populate thumbnails, switch backing stack, and open native Adw.TabOverview."""
-        self._ensure_search_listeners()
-        self._cancel_pending_focus()
-
-        if hasattr(self.parent_window, "find_bar") and self.parent_window.find_bar.get_reveal_child():
-            self.parent_window.find_bar.close_find()
-
-        self.populate()
-
-        current_editor = self.parent_window.get_current_editor()
-        active_path = current_editor.file_path if current_editor else None
-        self._opened_from_blank = bool(current_editor and current_editor.is_empty())
-
-        if active_path is not None and not self._opened_from_blank:
-            page = self._path_to_page.get(Path(active_path).name)
-            if page is not None and self.tab_view.get_selected_page() is not page:
-                self._populating = True
-                try:
-                    self.tab_view.set_selected_page(page)
-                finally:
-                    self._populating = False
 
         self._page_selected_in_overview = False
         self._creating_tab = False
@@ -473,18 +516,28 @@ class NotesOverview:
         self.open_overview(search_active=True, initial_search=terms)
 
     def _current_page_spec(self) -> list[tuple[str, bool]] | None:
-        """Return [(filename, is_pinned), ...] for existing TabView pages, or None if placeholder/mismatch."""
+        """Return [(filename, is_pinned), ...] for real note pages, or None if rebuild is needed."""
         n_pages = self.tab_view.get_n_pages()
         if n_pages == 0:
             return []
         spec: list[tuple[str, bool]] = []
         for i in range(n_pages):
             page = self.tab_view.get_nth_page(i)
+            if page is self._draft_page:
+                continue
             path = self._page_to_path.get(page)
             if path is None:
                 return None
             spec.append((path.name, page.get_pinned()))
         return spec
+
+    def _real_note_pages(self) -> list[Adw.TabPage]:
+        pages: list[Adw.TabPage] = []
+        for i in range(self.tab_view.get_n_pages()):
+            page = self.tab_view.get_nth_page(i)
+            if page is not self._draft_page:
+                pages.append(page)
+        return pages
 
     def _update_page_in_place(self, page: Adw.TabPage, f: Path, content: str) -> None:
         title, preview = extract_note_preview(content)
@@ -545,16 +598,18 @@ class NotesOverview:
             if not desired_entries:
                 if self.tab_view.get_n_pages() == 1 and not self._page_to_path:
                     return
+                self._draft_page = None
                 while self.tab_view.get_n_pages() > 0:
                     page = self.tab_view.get_nth_page(0)
                     self.tab_view.set_page_pinned(page, False)
                     self.tab_view.close_page(page)
                 self._page_to_path.clear()
                 self._path_to_page.clear()
-                thumb = NoteThumbnail(_("New Note"), "")
+                thumb = NoteThumbnail("", "")
                 page = self.tab_view.append(thumb)
-                page.set_title(_("New Note"))
+                page.set_title(_("Default"))
                 page.set_live_thumbnail(True)
+                self._draft_page = page
                 return
 
             desired_spec = [(f.name, pin) for f, pin, _ in desired_entries]
@@ -562,9 +617,9 @@ class NotesOverview:
 
             if current_spec == desired_spec:
                 self._path_to_page.clear()
-                for idx, (f, _pin, content) in enumerate(desired_entries):
-                    page = self.tab_view.get_nth_page(idx)
+                for page, (f, _pin, content) in zip(self._real_note_pages(), desired_entries):
                     self._update_page_in_place(page, f, content)
+                self._ensure_draft_page()
                 return
 
             if (
@@ -575,13 +630,14 @@ class NotesOverview:
                 and not desired_entries[-1][1]
             ):
                 self._path_to_page.clear()
-                for idx, (f, _pin, content) in enumerate(desired_entries[:-1]):
-                    page = self.tab_view.get_nth_page(idx)
+                for page, (f, _pin, content) in zip(self._real_note_pages(), desired_entries[:-1]):
                     self._update_page_in_place(page, f, content)
                 last_f, last_pin, last_content = desired_entries[-1]
                 self._append_note_page(last_f, last_pin, last_content)
+                self._ensure_draft_page()
                 return
 
+            self._draft_page = None
             while self.tab_view.get_n_pages() > 0:
                 page = self.tab_view.get_nth_page(0)
                 self.tab_view.set_page_pinned(page, False)
@@ -592,6 +648,7 @@ class NotesOverview:
 
             for f, is_pinned, content in desired_entries:
                 self._append_note_page(f, is_pinned, content)
+            self._ensure_draft_page()
         finally:
             self._populating = False
 
@@ -611,7 +668,14 @@ class NotesOverview:
             return
 
         if page is None:
-            self.populate()
+            is_pinned = self.parent_window.metadata.get(fname, {}).get("pinned", False)
+            if self._draft_page is not None and not is_pinned:
+                dp = self._draft_page
+                self._draft_page = None
+                self._update_page_in_place(dp, Path(editor.file_path), content)
+                self._ensure_draft_page()
+            else:
+                self.populate()
             return
 
         title, preview = extract_note_preview(content)
@@ -628,9 +692,26 @@ class NotesOverview:
                 child.apply_paper_theme()
 
     def _get_ordered_files(self) -> tuple[list[Path], list[Path]]:
-        """Return (pinned_files, unpinned_queue_files) matching left-to-right carousel order."""
+        """Return (pinned_files, unpinned_queue_files) including unsaved live editors."""
         notes_dir = config.data_dir
         all_files = list(notes_dir.glob("*.md")) if notes_dir.exists() else []
+        seen_names = {f.name for f in all_files}
+
+        carousel = getattr(self.parent_window, "carousel", None)
+        if carousel is not None:
+            for i in range(carousel.get_n_pages()):
+                ed = cast("NoteEditor", carousel.get_nth_page(i))
+                if ed.file_path:
+                    ed_path = Path(ed.file_path)
+                    if ed_path.name not in seen_names and not ed.is_empty():
+                        all_files.append(ed_path)
+                        seen_names.add(ed_path.name)
+
+        now = time.time()
+
+        def mtime(f: Path) -> float:
+            return os.path.getmtime(f) if f.exists() else now
+
         pinned_files: list[Path] = []
         unpinned_files: list[Path] = []
 
@@ -640,9 +721,7 @@ class NotesOverview:
             else:
                 unpinned_files.append(f)
 
-        pinned_files.sort(
-            key=lambda f: (-(os.path.getmtime(f) if f.exists() else 0), f.name)
-        )
+        pinned_files.sort(key=lambda f: (-mtime(f), f.name))
 
         custom_order = self.parent_window.metadata.get("note_order", [])
         if custom_order and isinstance(custom_order, list):
@@ -651,14 +730,12 @@ class NotesOverview:
                 key=lambda f: (
                     0 if f.name in order_dict else 1,
                     order_dict.get(f.name, 0),
-                    os.path.getmtime(f) if f.exists() else 0,
+                    mtime(f),
                     f.name,
                 )
             )
         else:
-            unpinned_files.sort(
-                key=lambda f: (os.path.getmtime(f) if f.exists() else 0, f.name)
-            )
+            unpinned_files.sort(key=lambda f: (mtime(f), f.name))
 
         return pinned_files, unpinned_files
 
@@ -667,17 +744,9 @@ class NotesOverview:
             self._page_selected_in_overview = True
 
     def _on_create_tab(self, tab_overview: Adw.TabOverview) -> Adw.TabPage:
-        """Handle the native '+' New Tab button in Adw.TabOverview."""
+        """Handle the native '+' New Note button by jumping to the persistent Default page."""
         self._creating_tab = True
-        self._populating = True
-        try:
-            thumb = NoteThumbnail(_("New Note"), "")
-            page = self.tab_view.append(thumb)
-            page.set_title(_("New Note"))
-            page.set_live_thumbnail(True)
-            return page
-        finally:
-            self._populating = False
+        return self._ensure_draft_page()
 
     def _on_overview_open_changed(self, tab_overview: Adw.TabOverview, param) -> None:
         if tab_overview.get_open():
@@ -702,18 +771,13 @@ class NotesOverview:
         if getattr(self.parent_window, "is_slate_mode", False):
             self.parent_window.toolbar_view.set_reveal_top_bars(False)
 
-        if self._creating_tab:
+        if self._creating_tab or (selected_page is not None and selected_page is self._draft_page):
             self._creating_tab = False
-            if selected_page is not None and selected_page not in self._page_to_path:
-                self._populating = True
-                try:
-                    self.tab_view.close_page(selected_page)
-                finally:
-                    self._populating = False
             self.parent_window.on_new_note(animate=False)
             n_pages = self.parent_window.carousel.get_n_pages()
             if n_pages > 0:
                 last_ed = cast("NoteEditor", self.parent_window.carousel.get_nth_page(n_pages - 1))
+                self.sync_selected_editor(last_ed)
                 self._focus_editor_after_transition(last_ed)
             return
 
@@ -733,6 +797,12 @@ class NotesOverview:
 
         file_path = self._page_to_path.get(page)
         if file_path is None:
+            if page is self._draft_page:
+                toast_overlay = getattr(self.parent_window, "toast_overlay", None)
+                if toast_overlay is not None:
+                    toast_overlay.add_toast(Adw.Toast.new(_("Cannot delete the default empty note")))
+                tab_view.close_page_finish(page, False)
+                return True
             tab_view.close_page_finish(page, True)
             return True
 
@@ -777,11 +847,21 @@ class NotesOverview:
         ordered_files: list[str] = []
         for i in range(self.tab_view.get_n_pages()):
             page = self.tab_view.get_nth_page(i)
-            if page.get_pinned():
+            if page is self._draft_page or page.get_pinned():
                 continue
             path = self._page_to_path.get(page)
             if path is not None:
                 ordered_files.append(path.name)
+
+        if self._draft_page is not None:
+            n_pages = self.tab_view.get_n_pages()
+            last_idx = max(0, n_pages - 1)
+            if n_pages > 0 and self.tab_view.get_nth_page(last_idx) is not self._draft_page:
+                self._populating = True
+                try:
+                    self.tab_view.reorder_page(self._draft_page, last_idx)
+                finally:
+                    self._populating = False
 
         self.parent_window.metadata["note_order"] = ordered_files
         self.parent_window.save_metadata()

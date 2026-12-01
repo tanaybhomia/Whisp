@@ -564,6 +564,7 @@ class WhispWindow(Adw.ApplicationWindow):
             print("Error toggling pin:", e)
         if hasattr(self, "overview"):
             self.overview.populate()
+            self.overview.sync_selected_editor(self.get_current_editor())
 
     def on_pin_note(self, action=None, param=None):
         self.pin_btn.set_active(not self.pin_btn.get_active())
@@ -642,6 +643,20 @@ class WhispWindow(Adw.ApplicationWindow):
         self.ensure_empty_note_at_end()
         if hasattr(self, "overview"):
             self.overview.populate()
+            n_pages_init = self.carousel.get_n_pages()
+            if n_pages_init > 0:
+                init_idx = n_pages_init - 2 if n_pages_init > 1 else 0
+                if config.get("startup_behavior", "last_note") == "empty_note":
+                    init_idx = n_pages_init - 1
+                else:
+                    last_active = config.get("last_active_note")
+                    if last_active:
+                        for i in range(n_pages_init):
+                            p_ed = cast(NoteEditor, self.carousel.get_nth_page(i))
+                            if str(p_ed.file_path) == last_active:
+                                init_idx = i
+                                break
+                self.overview.sync_selected_editor(cast(NoteEditor, self.carousel.get_nth_page(init_idx)))
         
         n_pages = self.carousel.get_n_pages()
         if n_pages > 0:

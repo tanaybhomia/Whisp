@@ -123,6 +123,55 @@ class TestFindBar(unittest.TestCase):
         self.assertTrue(handled)
         self.assertFalse(self.find_bar.get_reveal_child())
 
+    def test_replace_mode_visibility_and_replace_current_and_all(self):
+        self.find_bar.open_find(replace=False)
+        self.assertFalse(self.find_bar.replace_row.get_visible())
+
+        self.find_bar.open_find(replace=True)
+        self.assertTrue(self.find_bar.replace_row.get_visible())
+
+        self._set_query("alpha")
+        self.assertTrue(self.find_bar.replace_btn.get_sensitive())
+        self.assertTrue(self.find_bar.replace_all_btn.get_sensitive())
+
+        # Replace first match with text containing query ("alpha2") without infinite loop
+        self.find_bar.replace_entry.set_text("alpha2")
+        self.assertTrue(self.find_bar.replace_current())
+        s, e = self.editor.buffer.get_bounds()
+        buf_text = self.editor.buffer.get_text(s, e, True)
+        self.assertTrue(buf_text.startswith("Note\nalpha2 alpha beta"))
+        # Cursor/active match should advance past replacement to the next occurrence
+        self.assertGreaterEqual(self.find_bar.current_index, 1)
+
+        # Replace all remaining 'alpha' whole words using regex + single atomic undo
+        self.editor.buffer.set_text("foo_1 bar foo_2 baz")
+        self.find_bar.regex_check.set_active(True)
+        self._set_query(r"foo_(\d)")
+        self.find_bar.replace_entry.set_text(r"id:\1")
+        count = self.find_bar.replace_all()
+        self.assertEqual(count, 2)
+        s, e = self.editor.buffer.get_bounds()
+        self.assertEqual(self.editor.buffer.get_text(s, e, True), "id:1 bar id:2 baz")
+
+        # Single undo restores the whole batch
+        if self.editor.buffer.get_can_undo():
+            self.editor.buffer.undo()
+            s, e = self.editor.buffer.get_bounds()
+            self.assertEqual(self.editor.buffer.get_text(s, e, True), "foo_1 bar foo_2 baz")
+
+    def test_replace_escape_closes_and_invalid_group_guarded(self):
+        self.find_bar.open_find(replace=True)
+        self.find_bar.regex_check.set_active(True)
+        self._set_query(r"(Alpha)")
+        self.find_bar.replace_entry.set_text(r"\9")
+        self.assertEqual(self.find_bar.replace_all(), 0)
+        self.assertTrue(self.find_bar.replace_entry.has_css_class("error"))
+
+        handled = self.find_bar.on_replace_key_pressed(None, Gdk.KEY_Escape, 0, Gdk.ModifierType(0))
+        self.assertTrue(handled)
+        self.assertFalse(self.find_bar.get_reveal_child())
+        self.assertFalse(self.find_bar.replace_entry.has_css_class("error"))
+
 
 if __name__ == "__main__":
     unittest.main()

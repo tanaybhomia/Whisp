@@ -2,7 +2,7 @@ import gettext
 from typing import TYPE_CHECKING, Any
 from gi.repository import Gtk, Gdk, GLib, Adw
 
-from whisp.text_search import find_match_spans
+from whisp.text_search import find_match_spans, expand_replacements_for_spans
 
 if TYPE_CHECKING:
     from whisp.window import WhispWindow
@@ -36,6 +36,9 @@ class FindBar(Gtk.Revealer):
         clamp.set_maximum_size(460)
         clamp.set_tightening_threshold(300)
         clamp.set_hexpand(True)
+
+        rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        rows.set_hexpand(True)
 
         controls = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
         controls.set_valign(Gtk.Align.CENTER)
@@ -118,7 +121,44 @@ class FindBar(Gtk.Revealer):
         self.close_btn.connect("clicked", lambda b: self.close_find())
         controls.append(self.close_btn)
 
-        clamp.set_child(controls)
+        rows.append(controls)
+
+        # Optional secondary row for Find and Replace (Ctrl+H)
+        self.replace_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+        self.replace_row.set_valign(Gtk.Align.CENTER)
+        self.replace_row.set_hexpand(True)
+        self.replace_row.set_visible(False)
+
+        self.replace_entry = Gtk.Entry()
+        self.replace_entry.set_placeholder_text(_("Replace with"))
+        self.replace_entry.set_hexpand(True)
+        self.replace_entry.add_css_class("whisp-find-entry")
+        self.replace_entry.connect("activate", lambda e: self.replace_current())
+        self.replace_entry.connect("changed", self._on_replace_changed)
+
+        replace_key_ctrl = Gtk.EventControllerKey.new()
+        replace_key_ctrl.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        replace_key_ctrl.connect("key-pressed", self.on_replace_key_pressed)
+        self.replace_entry.add_controller(replace_key_ctrl)
+        self.replace_row.append(self.replace_entry)
+
+        self.replace_btn = Gtk.Button(label=_("Replace"))
+        self.replace_btn.add_css_class("whisp-replace-btn")
+        self.replace_btn.set_sensitive(False)
+        self.replace_btn.set_tooltip_text(_("Replace Current Match (Enter)"))
+        self.replace_btn.connect("clicked", lambda b: self.replace_current())
+        self.replace_row.append(self.replace_btn)
+
+        self.replace_all_btn = Gtk.Button(label=_("All"))
+        self.replace_all_btn.add_css_class("whisp-replace-btn")
+        self.replace_all_btn.set_sensitive(False)
+        self.replace_all_btn.set_tooltip_text(_("Replace All Matches"))
+        self.replace_all_btn.connect("clicked", lambda b: self.replace_all())
+        self.replace_row.append(self.replace_all_btn)
+
+        rows.append(self.replace_row)
+
+        clamp.set_child(rows)
         container.append(clamp)
         self.set_child(container)
 
@@ -160,8 +200,19 @@ class FindBar(Gtk.Revealer):
         self.update_search(jump_to_match=False)
         return False
 
-    def open_find(self) -> None:
-        """Reveal the bottom find bar and focus its entry, pre-filling any single-line selection."""
+    def _set_match_controls_sensitive(self, sensitive: bool) -> None:
+        self.prev_btn.set_sensitive(sensitive)
+        self.next_btn.set_sensitive(sensitive)
+        self.replace_btn.set_sensitive(sensitive)
+        self.replace_all_btn.set_sensitive(sensitive)
+
+    def _on_replace_changed(self, *_: Any) -> None:
+        self.replace_entry.remove_css_class("error")
+        self.replace_entry.set_tooltip_text(None)
+
+    def open_find(self, replace: bool = False) -> None:
+        """Reveal the bottom find (or find & replace) bar and focus the active entry."""
+        was_revealed = self.get_reveal_child()
         editor = self._get_active_editor()
         if editor is not None and hasattr(editor, "buffer"):
             bounds = editor.buffer.get_selection_bounds()
@@ -170,13 +221,20 @@ class FindBar(Gtk.Revealer):
                 if sel_text and "\n" not in sel_text and len(sel_text) <= 200:
                     self.search_entry.set_text(sel_text)
 
+        self.replace_row.set_visible(replace)
         self.set_visible(True)
         self.set_reveal_child(True)
         self._bind_editor(editor)
         self.update_search(jump_to_match=bool(self.search_entry.get_text()))
-        self.search_entry.grab_focus()
-        if self.search_entry.get_text():
-            self.search_entry.select_region(0, -1)
+
+        if replace and was_revealed and self.search_entry.get_text():
+            self.replace_entry.grab_focus()
+            if self.replace_entry.get_text():
+                self.replace_entry.select_region(0, -1)
+        else:
+            self.search_entry.grab_focus()
+            if self.search_entry.get_text():
+                self.search_entry.select_region(0, -1)
 
     def close_find(self) -> None:
         """Hide the bottom find bar, clear search highlights, and return focus to the editor."""
@@ -191,9 +249,10 @@ class FindBar(Gtk.Revealer):
         self.current_index = -1
         self.search_entry.remove_css_class("error")
         self.search_entry.set_tooltip_text(None)
+        self.replace_entry.remove_css_class("error")
+        self.replace_entry.set_tooltip_text(None)
         self.match_label.set_visible(False)
-        self.prev_btn.set_sensitive(False)
-        self.next_btn.set_sensitive(False)
+        self._set_match_controls_sensitive(False)
 
         if old_editor is not None and hasattr(old_editor, "set_search_highlight"):
             old_editor.set_search_highlight("")
@@ -248,6 +307,27 @@ class FindBar(Gtk.Revealer):
             return True
         return False
 
+    def on_replace_key_pressed(
+        self,
+        controller: Gtk.EventControllerKey,
+        keyval: int,
+        keycode: int,
+        state: Gdk.ModifierType,
+    ) -> bool:
+        if keyval == Gdk.KEY_Escape:
+            self.close_find()
+            return True
+        if keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+            self.replace_current()
+            return True
+        if (state & Gdk.ModifierType.CONTROL_MASK) and keyval in (Gdk.KEY_g, Gdk.KEY_G):
+            if state & Gdk.ModifierType.SHIFT_MASK:
+                self.find_prev()
+            else:
+                self.find_next()
+            return True
+        return False
+
     def update_search(self, jump_to_match: bool = True) -> None:
         """Recompute matches in the active editor and update highlights and status UI."""
         editor = self._get_active_editor()
@@ -262,8 +342,7 @@ class FindBar(Gtk.Revealer):
             self.search_entry.remove_css_class("error")
             self.search_entry.set_tooltip_text(None)
             self.match_label.set_visible(False)
-            self.prev_btn.set_sensitive(False)
-            self.next_btn.set_sensitive(False)
+            self._set_match_controls_sensitive(False)
             if editor is not None and hasattr(editor, "set_search_highlight"):
                 editor.set_search_highlight("")
             return
@@ -284,8 +363,7 @@ class FindBar(Gtk.Revealer):
             self.search_entry.add_css_class("error")
             self.search_entry.set_tooltip_text(err)
             self.match_label.set_visible(False)
-            self.prev_btn.set_sensitive(False)
-            self.next_btn.set_sensitive(False)
+            self._set_match_controls_sensitive(False)
             editor.set_search_highlight("")
             return
 
@@ -297,8 +375,7 @@ class FindBar(Gtk.Revealer):
             self.current_index = -1
             self.match_label.set_text(_("No results"))
             self.match_label.set_visible(True)
-            self.prev_btn.set_sensitive(False)
-            self.next_btn.set_sensitive(False)
+            self._set_match_controls_sensitive(False)
             editor.set_search_highlight("")
             return
 
@@ -306,7 +383,7 @@ class FindBar(Gtk.Revealer):
         insert_iter = editor.buffer.get_iter_at_mark(editor.buffer.get_insert())
         cursor_offset = insert_iter.get_offset()
         chosen = 0
-        for idx, (m_start, _) in enumerate(spans):
+        for idx, (m_start, _m_end) in enumerate(spans):
             if m_start >= cursor_offset:
                 chosen = idx
                 break
@@ -329,8 +406,7 @@ class FindBar(Gtk.Revealer):
         active_span = self.matches[self.current_index]
         self.match_label.set_text(f"{self.current_index + 1}/{len(self.matches)}")
         self.match_label.set_visible(True)
-        self.prev_btn.set_sensitive(True)
-        self.next_btn.set_sensitive(True)
+        self._set_match_controls_sensitive(True)
 
         editor.set_search_highlight(
             query,
@@ -376,3 +452,85 @@ class FindBar(Gtk.Revealer):
             self.whole_word_check.get_active(),
             scroll=True,
         )
+
+    def replace_current(self) -> bool:
+        """Replace the active match and advance to the next match."""
+        editor = self._get_active_editor()
+        if editor is None or not self.matches or self.current_index < 0 or self.current_index >= len(self.matches):
+            return False
+
+        span = self.matches[self.current_index]
+        start, end = editor.buffer.get_bounds()
+        text = editor.buffer.get_text(start, end, True)
+        expanded, err = expand_replacements_for_spans(
+            text,
+            [span],
+            self.replace_entry.get_text(),
+            self.search_entry.get_text(),
+            regex=self.regex_check.get_active(),
+            case_sensitive=self.case_check.get_active(),
+            whole_word=self.whole_word_check.get_active(),
+        )
+        if err is not None or not expanded:
+            self.replace_entry.add_css_class("error")
+            self.replace_entry.set_tooltip_text(err)
+            return False
+
+        self.replace_entry.remove_css_class("error")
+        self.replace_entry.set_tooltip_text(None)
+        rep = expanded[0]
+
+        editor.buffer.begin_user_action()
+        try:
+            s_iter = editor.buffer.get_iter_at_offset(span[0])
+            e_iter = editor.buffer.get_iter_at_offset(span[1])
+            editor.buffer.delete(s_iter, e_iter)
+            ins_iter = editor.buffer.get_iter_at_offset(span[0])
+            editor.buffer.insert(ins_iter, rep)
+            after_iter = editor.buffer.get_iter_at_offset(span[0] + len(rep))
+            editor.buffer.place_cursor(after_iter)
+        finally:
+            editor.buffer.end_user_action()
+
+        self.update_search(jump_to_match=True)
+        return True
+
+    def replace_all(self) -> int:
+        """Replace all matches atomically so a single undo reverts the operation."""
+        editor = self._get_active_editor()
+        if editor is None or not self.matches:
+            return 0
+
+        start, end = editor.buffer.get_bounds()
+        text = editor.buffer.get_text(start, end, True)
+        spans = list(self.matches)
+        expanded, err = expand_replacements_for_spans(
+            text,
+            spans,
+            self.replace_entry.get_text(),
+            self.search_entry.get_text(),
+            regex=self.regex_check.get_active(),
+            case_sensitive=self.case_check.get_active(),
+            whole_word=self.whole_word_check.get_active(),
+        )
+        if err is not None:
+            self.replace_entry.add_css_class("error")
+            self.replace_entry.set_tooltip_text(err)
+            return 0
+
+        self.replace_entry.remove_css_class("error")
+        self.replace_entry.set_tooltip_text(None)
+
+        editor.buffer.begin_user_action()
+        try:
+            for (m_start, m_end), rep in reversed(list(zip(spans, expanded))):
+                s_iter = editor.buffer.get_iter_at_offset(m_start)
+                e_iter = editor.buffer.get_iter_at_offset(m_end)
+                editor.buffer.delete(s_iter, e_iter)
+                ins_iter = editor.buffer.get_iter_at_offset(m_start)
+                editor.buffer.insert(ins_iter, rep)
+        finally:
+            editor.buffer.end_user_action()
+
+        self.update_search(jump_to_match=False)
+        return len(spans)

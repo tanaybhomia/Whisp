@@ -178,7 +178,7 @@ class PreferencesDialog(Adw.PreferencesDialog):
 
         archive_row = Adw.ActionRow(
             title=_("Auto-Archive Inactive Notes"),
-            subtitle=_("Notes are not deleted. They are simply hidden from the app to reduce clutter, but remain fully searchable via Ctrl+F."),
+            subtitle=_("Notes are not deleted. They are simply hidden from the app to reduce clutter, but remain fully searchable via Ctrl+O."),
         )
         archive_model = Gtk.StringList.new([_("Never"), _("1 Week"), _("1 Month"), _("1 Year")])
         archive_dropdown = Gtk.DropDown(model=archive_model)
@@ -321,6 +321,7 @@ class PreferencesDialog(Adw.PreferencesDialog):
                 "win.new-note": _("New Note"),
                 "win.search": _("Search Notes"),
                 "win.find-in-note": _("Find in Current Note"),
+                "win.find-and-replace": _("Find and Replace"),
                 "win.preferences": _("Preferences"),
                 "win.show-shortcuts": _("Show Shortcuts"),
                 "win.slate-mode": _("Toggle Slate Mode"),

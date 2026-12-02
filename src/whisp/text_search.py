@@ -69,3 +69,38 @@ def find_match_spans(
         if end > start:
             spans.append((start, end))
     return spans, None
+
+
+def expand_replacements_for_spans(
+    text: str,
+    spans: list[tuple[int, int]],
+    replacement: str,
+    query: str,
+    regex: bool = False,
+    case_sensitive: bool = False,
+    whole_word: bool = False,
+) -> tuple[list[str], str | None]:
+    """Compute replacement strings for spans (supporting regex group expansion).
+
+    Returns (replacements, error_message). If regex expansion fails, replacements is [].
+    """
+    if not regex:
+        return [replacement for _ in spans], None
+
+    pattern, err = compile_find_pattern(
+        query, regex=True, case_sensitive=case_sensitive, whole_word=whole_word
+    )
+    if pattern is None:
+        return [], err
+
+    span_to_match = {m.span(): m for m in pattern.finditer(text)}
+    expanded: list[str] = []
+    for span in spans:
+        match = span_to_match.get(span)
+        if match is None:
+            return [], _("Match out of sync")
+        try:
+            expanded.append(match.expand(replacement))
+        except (re.error, IndexError) as exc:
+            return [], str(exc)
+    return expanded, None

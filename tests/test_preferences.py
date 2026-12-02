@@ -91,6 +91,44 @@ class TestPreferences(unittest.TestCase):
             self.dialog.on_export_all_notes(MagicMock())
             mock_export.assert_called_once_with(self.mock_window, toast_target=self.dialog)
 
+    def test_default_search_replace_shortcuts_and_migration(self):
+        import json, tempfile
+        from pathlib import Path
+        import whisp.config as cfg_mod
+
+        self.assertEqual(cfg_mod.Config.DEFAULT_SHORTCUTS["win.search"], ["<Ctrl>o"])
+        self.assertEqual(cfg_mod.Config.DEFAULT_SHORTCUTS["win.find-in-note"], ["<Ctrl>f"])
+        self.assertEqual(cfg_mod.Config.DEFAULT_SHORTCUTS["win.find-and-replace"], ["<Ctrl>h"])
+
+        # Verify legacy untouched defaults migrate once while custom overrides stay intact
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_cfg_dir = Path(tmpdir)
+            tmp_cfg_file = tmp_cfg_dir / "config.json"
+            tmp_state_dir = tmp_cfg_dir / "state"
+            tmp_state_file = tmp_state_dir / "state.json"
+            tmp_cfg_file.write_text(json.dumps({
+                "shortcuts": {
+                    "win.search": ["<Ctrl>f"],
+                    "win.find-in-note": ["<Ctrl><Shift>f"],
+                    "win.new-note": ["<Ctrl>t"],
+                }
+            }))
+
+            orig_paths = (cfg_mod.CONFIG_DIR, cfg_mod.CONFIG_FILE, cfg_mod.STATE_DIR, cfg_mod.STATE_FILE)
+            try:
+                cfg_mod.CONFIG_DIR = tmp_cfg_dir
+                cfg_mod.CONFIG_FILE = tmp_cfg_file
+                cfg_mod.STATE_DIR = tmp_state_dir
+                cfg_mod.STATE_FILE = tmp_state_file
+                migrated_cfg = cfg_mod.Config()
+                sc = migrated_cfg.get("shortcuts")
+                self.assertEqual(sc["win.search"], ["<Ctrl>o"])
+                self.assertEqual(sc["win.find-in-note"], ["<Ctrl>f"])
+                self.assertEqual(sc["win.find-and-replace"], ["<Ctrl>h"])
+                self.assertEqual(sc["win.new-note"], ["<Ctrl>t"])
+            finally:
+                cfg_mod.CONFIG_DIR, cfg_mod.CONFIG_FILE, cfg_mod.STATE_DIR, cfg_mod.STATE_FILE = orig_paths
+
 
 if __name__ == "__main__":
     unittest.main()

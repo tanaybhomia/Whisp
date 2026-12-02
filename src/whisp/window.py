@@ -167,6 +167,10 @@ class WhispWindow(Adw.ApplicationWindow):
         find_action.connect("activate", self.on_find_in_note)
         self.add_action(find_action)
 
+        replace_action = Gio.SimpleAction.new("find-and-replace", None)
+        replace_action.connect("activate", self.on_find_and_replace)
+        self.add_action(replace_action)
+
         pin_note_action = Gio.SimpleAction.new("pin-note", None)
         pin_note_action.connect("activate", self.on_pin_note)
         self.add_action(pin_note_action)
@@ -244,7 +248,7 @@ class WhispWindow(Adw.ApplicationWindow):
 
         # Overview Button (crisp icon replacing blurry TabButton count glyph)
         self.overview_btn = Gtk.Button(icon_name="view-grid-symbolic")
-        self.overview_btn.set_tooltip_text(_("Notes Overview (Ctrl+F)"))
+        self.overview_btn.set_tooltip_text(_("Notes Overview (Ctrl+O)"))
         self.overview_btn.connect("clicked", lambda b: self.open_overview(search_active=False))
         self.header_bar.pack_end(self.overview_btn)
 
@@ -260,7 +264,6 @@ class WhispWindow(Adw.ApplicationWindow):
         main_menu.append_item(theme_item)
         
         export_section = Gio.Menu()
-        export_section.append(_("Find in Current Note"), "win.find-in-note")
         export_section.append(_("Export Note"), "win.export-note")
         main_menu.append_section(None, export_section)
         
@@ -1083,7 +1086,15 @@ class WhispWindow(Adw.ApplicationWindow):
         if hasattr(self, "view_stack") and self.view_stack.get_visible_child_name() != "editor":
             self.switch_to_editor()
         if hasattr(self, "find_bar"):
-            self.find_bar.open_find()
+            self.find_bar.open_find(replace=False)
+
+    def on_find_and_replace(self, action=None, param=None):
+        if hasattr(self, "tab_overview") and self.tab_overview.get_open():
+            self.tab_overview.set_open(False)
+        if hasattr(self, "view_stack") and self.view_stack.get_visible_child_name() != "editor":
+            self.switch_to_editor()
+        if hasattr(self, "find_bar"):
+            self.find_bar.open_find(replace=True)
 
     def on_window_key_pressed(self, controller, keyval, keycode, state) -> bool:
         if keyval == Gdk.KEY_Escape:
@@ -1278,6 +1289,10 @@ class WhispWindow(Adw.ApplicationWindow):
             min-width: 28px;
             min-height: 28px;
             padding: 4px;
+        }}
+        .whisp-replace-btn {{
+            min-height: 28px;
+            padding: 4px 10px;
         }}
         .whisp-find-count {{
             padding: 0 4px;

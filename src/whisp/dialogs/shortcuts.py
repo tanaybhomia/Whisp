@@ -60,6 +60,12 @@ SHORTCUTS_XML = """
         </child>
         <child>
           <object class="AdwShortcutsItem">
+            <property name="title">Find and Replace</property>
+            <property name="action-name">win.find-and-replace</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwShortcutsItem">
             <property name="title">Delete Note</property>
             <property name="action-name">win.delete-note</property>
           </object>

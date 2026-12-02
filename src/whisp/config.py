@@ -29,8 +29,9 @@ class Config:
         "win.show-shortcuts": ["<Ctrl>slash", "<Ctrl>question"],
         "win.nav-next": ["<Ctrl>bracketright"],
         "win.nav-prev": ["<Ctrl>bracketleft"],
-        "win.search": ["<Ctrl>f"],
-        "win.find-in-note": ["<Ctrl><Shift>f"],
+        "win.search": ["<Ctrl>o"],
+        "win.find-in-note": ["<Ctrl>f"],
+        "win.find-and-replace": ["<Ctrl>h"],
         "win.pin-note": ["<Ctrl><Shift>p"],
         "win.nav-first": ["<Alt>f"],
         "win.nav-last": ["<Alt>l"],
@@ -92,11 +93,19 @@ class Config:
                         
                 self.config_data.update(loaded_config)
                 
-                # Ensure all default shortcuts exist in loaded config
+                # Ensure all default shortcuts exist and migrate legacy Search/Find defaults once
                 if "shortcuts" in self.config_data and isinstance(self.config_data["shortcuts"], dict):
+                    sc = self.config_data["shortcuts"]
+                    if "win.find-and-replace" not in sc:
+                        if sc.get("win.search") == ["<Ctrl>f"]:
+                            sc["win.search"] = ["<Ctrl>o"]
+                            migrated = True
+                        if sc.get("win.find-in-note") in (None, ["<Ctrl><Shift>f"]):
+                            sc["win.find-in-note"] = ["<Ctrl>f"]
+                            migrated = True
                     for action, default_accel in self.DEFAULT_SHORTCUTS.items():
-                        if action not in self.config_data["shortcuts"]:
-                            self.config_data["shortcuts"][action] = default_accel.copy()
+                        if action not in sc:
+                            sc[action] = default_accel.copy()
                             migrated = True
 
                 if migrated:

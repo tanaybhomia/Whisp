@@ -43,13 +43,14 @@
                     <a href="#nav-navigation">Navigation</a>
                     <a href="#nav-create">Creating Notes</a>
                     <a href="#nav-delete">Deleting Notes</a>
-                    <a href="#nav-search">Search</a>
+                    <a href="#nav-overview">Notes Overview</a>
                 </div>
             </details>
 
             <details class="nav-group" open>
                 <summary>Editor</summary>
                 <div class="nav-links">
+                    <a href="#nav-find-replace">Find &amp; Replace</a>
                     <a href="#nav-markdown">Markdown Formatting</a>
                     <a href="#nav-wysiwyg">WYSIWYG Mode</a>
                     <a href="#nav-slate">Slate Mode</a>
@@ -137,17 +138,37 @@
                 </div>
             </section>
 
-            <section id="nav-search" class="manual-section">
-                <h2>Search</h2>
+            <section id="nav-overview" class="manual-section">
+                <h2>Notes Overview</h2>
                 <ul>
-                    <li>Instantly search through all your notes. Clicking a search result immediately jumps you to that note.</li>
+                    <li>Open a bird's-eye grid view of all your notes, including pinned notes at the top and your trailing Default note at the end.</li>
+                    <li><strong>Notes Search:</strong> Search across all your notes at once (including older notes outside the active carousel). Matching snippets are extracted and highlighted right inside the overview cards.</li>
+                    <li>Drag and drop cards to reorder your queue, close cards to move notes to trash, or click <strong>New Note</strong> to jump straight to a blank draft.</li>
                 </ul>
                 <div class="shortcut-box">
-                    <kbd>Ctrl</kbd> + <kbd>F</kbd> Open global search
+                    <kbd>Ctrl</kbd> + <kbd>O</kbd> Open Notes Overview &amp; search all notes
                 </div>
             </section>
 
             <hr>
+
+            <section id="nav-find-replace" class="manual-section">
+                <h2>Find &amp; Replace</h2>
+                <ul>
+                    <li>Search within the current note using the bottom find bar, with live match counts and highlighted occurrences.</li>
+                    <li>Toggle <strong>Regular Expressions</strong>, <strong>Case Sensitive</strong>, or <strong>Match Whole Word Only</strong> from the options gear button.</li>
+                    <li>Open Find &amp; Replace to swap individual matches or replace every match at once (including regex capture groups like <code>\1</code>), undoable in a single step with <kbd>Ctrl</kbd> + <kbd>Z</kbd>.</li>
+                </ul>
+                <div class="shortcut-box">
+                    <kbd>Ctrl</kbd> + <kbd>F</kbd> Find in current note
+                </div>
+                <div class="shortcut-box">
+                    <kbd>Ctrl</kbd> + <kbd>H</kbd> Find and replace in current note
+                </div>
+                <div class="shortcut-box">
+                    <kbd>Enter</kbd> / <kbd>Ctrl</kbd> + <kbd>G</kbd> Next match &nbsp;|&nbsp; <kbd>Shift</kbd> + <kbd>Enter</kbd> Previous match &nbsp;|&nbsp; <kbd>Esc</kbd> Close bar
+                </div>
+            </section>
 
             <section id="nav-markdown" class="manual-section">
                 <h2>Markdown Formatting</h2>

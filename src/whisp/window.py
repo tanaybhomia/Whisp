@@ -337,12 +337,13 @@ class WhispWindow(Adw.ApplicationWindow):
         self.note_listbox = None
         self.popover = None
 
-        # Main View Stack (editor carousel + hidden TabView backing for TabOverview zoom)
-        self.view_stack = Gtk.Stack()
-        self.view_stack.set_transition_type(Gtk.StackTransitionType.NONE)
-        self.view_stack.add_named(self.carousel, "editor")
-        self.view_stack.add_named(self.overview.tab_view, "overview_backing")
-        self.view_stack.set_visible_child_name("editor")
+        # Main View Container (TabView pre-allocated behind active Carousel so TabOverview never flashes icon thumbnails)
+        self.view_stack = Gtk.Overlay()
+        self.overview.tab_view.set_can_target(False)
+        self.overview.tab_view.set_can_focus(False)
+        self.view_stack.set_child(self.overview.tab_view)
+        self.carousel.add_css_class("whisp-main-surface")
+        self.view_stack.add_overlay(self.carousel)
         self.toolbar_view.set_content(self.view_stack)
 
         # Bottom In-Note Find Bar (gedit-style)
@@ -646,21 +647,7 @@ class WhispWindow(Adw.ApplicationWindow):
         
         self.ensure_empty_note_at_end()
         if hasattr(self, "overview"):
-            self.overview.populate()
-            n_pages_init = self.carousel.get_n_pages()
-            if n_pages_init > 0:
-                init_idx = n_pages_init - 2 if n_pages_init > 1 else 0
-                if config.get("startup_behavior", "last_note") == "empty_note":
-                    init_idx = n_pages_init - 1
-                else:
-                    last_active = config.get("last_active_note")
-                    if last_active:
-                        for i in range(n_pages_init):
-                            p_ed = cast(NoteEditor, self.carousel.get_nth_page(i))
-                            if str(p_ed.file_path) == last_active:
-                                init_idx = i
-                                break
-                self.overview.sync_selected_editor(cast(NoteEditor, self.carousel.get_nth_page(init_idx)))
+            self.overview.schedule_populate()
         
         n_pages = self.carousel.get_n_pages()
         if n_pages > 0:
@@ -1012,7 +999,7 @@ class WhispWindow(Adw.ApplicationWindow):
             if hasattr(self, "find_bar"):
                 self.find_bar.on_active_editor_changed()
             
-            if hasattr(self, "view_stack") and self.view_stack.get_visible_child_name() == "overview_backing":
+            if hasattr(self, "tab_overview") and self.tab_overview.get_open():
                 pass
             elif hasattr(self, "find_bar") and self.find_bar.get_reveal_child() and self.find_bar.search_entry.has_focus():
                 pass
@@ -1066,7 +1053,10 @@ class WhispWindow(Adw.ApplicationWindow):
 
         if self.is_slate_mode:
             self.toolbar_view.set_reveal_top_bars(False)
-        self.view_stack.set_visible_child_name("editor")
+        if hasattr(self, "overview"):
+            self.overview.tab_view.set_can_target(False)
+            self.overview.tab_view.set_can_focus(False)
+        self.carousel.set_visible(True)
         editor = self.get_current_editor()
         if editor:
             editor.textview.grab_focus()
@@ -1083,7 +1073,7 @@ class WhispWindow(Adw.ApplicationWindow):
     def on_find_in_note(self, action=None, param=None):
         if hasattr(self, "tab_overview") and self.tab_overview.get_open():
             self.tab_overview.set_open(False)
-        if hasattr(self, "view_stack") and self.view_stack.get_visible_child_name() != "editor":
+        if not self.carousel.get_visible():
             self.switch_to_editor()
         if hasattr(self, "find_bar"):
             self.find_bar.open_find(replace=False)
@@ -1091,7 +1081,7 @@ class WhispWindow(Adw.ApplicationWindow):
     def on_find_and_replace(self, action=None, param=None):
         if hasattr(self, "tab_overview") and self.tab_overview.get_open():
             self.tab_overview.set_open(False)
-        if hasattr(self, "view_stack") and self.view_stack.get_visible_child_name() != "editor":
+        if not self.carousel.get_visible():
             self.switch_to_editor()
         if hasattr(self, "find_bar"):
             self.find_bar.open_find(replace=True)

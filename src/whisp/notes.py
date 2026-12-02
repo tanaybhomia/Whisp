@@ -45,6 +45,13 @@ class NoteIndex:
         self._cache[path] = entry
         return entry
 
+    def prune(self, valid_paths):
+        """Drop deleted files from cache so memory is freed immediately."""
+        valid = {Path(p) for p in valid_paths}
+        stale = [p for p in self._cache if p not in valid]
+        for p in stale:
+            del self._cache[p]
+
     def load_dir(self, data_dir):
         files = sorted(
             Path(data_dir).glob("*.md"),

@@ -346,6 +346,68 @@ class TestOverview(unittest.TestCase):
                 if orig_data_dir is not None:
                     config.config_data["data_dir"] = orig_data_dir
 
+    def test_dehydrate_and_rehydrate_via_content_provider(self):
+        thumb = NoteThumbnail(
+            "Title",
+            "Preview",
+            content_provider=lambda: "# Title\nDeep line with needle inside",
+        )
+        self.assertTrue(thumb._hydrated)
+        thumb.dehydrate()
+        self.assertFalse(thumb._hydrated)
+        self.assertEqual(thumb.title_label.get_text(), "")
+        self.assertEqual(thumb.body_label.get_text(), "")
+
+        thumb.set_content("Title", "Preview")
+        self.assertTrue(thumb._hydrated)
+        self.assertTrue(thumb.set_search_query("needle"))
+        self.assertIn("needle", thumb.body_label.get_label())
+
+    def test_windowed_population_preserves_count_order_and_searches_unloaded_notes(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_path = Path(tmpdir)
+            now = time.time()
+            for i in range(75):
+                f = tmp_path / f"note_{i:03d}.md"
+                body = "NeedleTarget hidden here" if i == 0 else f"Regular note body {i}"
+                f.write_text(f"# Note {i}\n{body}", encoding="utf-8")
+                os.utime(f, (now - (100 - i), now - (100 - i)))
+
+            orig_data_dir = config.config_data.get("data_dir")
+            try:
+                config.config_data["data_dir"] = str(tmp_path)
+                self.overview.populate()
+
+                # Only newest 60 unpinned notes + trailing Default card are materialized
+                self.assertEqual(self.overview.tab_view.get_n_pages(), 61)
+                self.assertEqual(len(self.overview._unloaded_prefix), 15)
+                self.assertNotIn("note_000.md", self.overview._path_to_page)
+
+                wt = _find_in_overview_chrome(self.tab_overview, Adw.WindowTitle)
+                self.assertIsNotNone(wt)
+                self.assertEqual(wt.get_title(), "76 Notes")
+
+                # Reordering materialized notes must preserve unloaded older prefix in metadata
+                last_real = self.overview.tab_view.get_nth_page(59)
+                self.overview.tab_view.reorder_page(last_real, 0)
+                saved_order = self.mock_window.metadata.get("note_order", [])
+                self.assertEqual(len(saved_order), 75)
+                self.assertEqual(saved_order[0], "note_000.md")
+
+                # Searching finds and materializes unloaded older notes, then trims on reset
+                self.tab_overview.set_open(True)
+                self.overview.activate_search("NeedleTarget")
+                self.assertIn("note_000.md", self.overview._path_to_page)
+                self.assertIn("note_000.md", self.overview._search_injected)
+                injected_page = self.overview._path_to_page["note_000.md"]
+                self.assertTrue(injected_page.get_child().body_label.get_use_markup())
+
+                self.overview._reset_search_state()
+                self.assertNotIn("note_000.md", self.overview._path_to_page)
+            finally:
+                if orig_data_dir is not None:
+                    config.config_data["data_dir"] = orig_data_dir
+
 
 if __name__ == "__main__":
     unittest.main()

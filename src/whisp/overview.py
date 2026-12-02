@@ -11,9 +11,17 @@ gi.require_version("Adw", "1")
 from gi.repository import Gtk, Adw, GLib, Pango
 
 from whisp.config import config
-from whisp.notes import NoteIndex
+from whisp.notes import NoteIndex, match_all_terms
 
 _ = gettext.gettext
+
+MAX_INITIAL_CARDS = 60
+LOAD_MORE_BATCH = 40
+MAX_SEARCH_CARDS = 80
+PREWARM_HYDRATE_BUDGET = 28
+HYDRATE_BUFFER_PX = 420.0
+DEHYDRATE_FAR_PX = 1100.0
+DEHYDRATE_PAGE_THRESHOLD = 40
 
 if TYPE_CHECKING:
     from whisp.window import WhispWindow
@@ -178,7 +186,14 @@ def _find_overview_scrolled_window(tab_overview: Adw.TabOverview) -> Gtk.Scrolle
 class NoteThumbnail(Gtk.Box):
     """Lightweight paper-styled page rendered inside Adw.TabOverview thumbnails."""
 
-    def __init__(self, title: str, preview: str, raw_content: str = ""):
+    def __init__(
+        self,
+        title: str,
+        preview: str,
+        raw_content: str = "",
+        content_provider=None,
+        hydrated: bool = True,
+    ):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.add_css_class("editor-textview")
         self.add_css_class(f"paper-{config.get('paper_theme', 'blank')}")
@@ -186,12 +201,14 @@ class NoteThumbnail(Gtk.Box):
         self.set_vexpand(True)
         self.set_hexpand(True)
 
-        self._title = title
-        self._preview = preview
-        self._raw_content = raw_content
+        self._title = title if hydrated else ""
+        self._preview = preview if hydrated else ""
+        self._raw_content = raw_content if hydrated else ""
+        self._content_provider = content_provider
+        self._hydrated = hydrated
         self._query = ""
 
-        self.title_label = Gtk.Label(label=title, xalign=0)
+        self.title_label = Gtk.Label(label=self._title, xalign=0)
         self.title_label.add_css_class("whisp-note-thumbnail-title")
         self.title_label.set_wrap(True)
         self.title_label.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
@@ -199,7 +216,7 @@ class NoteThumbnail(Gtk.Box):
         self.title_label.set_ellipsize(Pango.EllipsizeMode.END)
         self.append(self.title_label)
 
-        self.body_label = Gtk.Label(label=preview, xalign=0, yalign=0)
+        self.body_label = Gtk.Label(label=self._preview, xalign=0, yalign=0)
         self.body_label.add_css_class("whisp-note-thumbnail-body")
         self.body_label.set_wrap(True)
         self.body_label.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
@@ -208,11 +225,21 @@ class NoteThumbnail(Gtk.Box):
         self.body_label.set_vexpand(True)
         self.append(self.body_label)
 
+    def _get_raw_content(self) -> str:
+        if self._raw_content:
+            return self._raw_content
+        if self._content_provider is not None:
+            return self._content_provider() or ""
+        return ""
+
     def _render_labels(self) -> None:
+        if not self._hydrated:
+            return
         q = self._query.strip()
         if q:
-            if self._raw_content:
-                title, preview = extract_note_preview(self._raw_content, query=q)
+            raw = self._get_raw_content()
+            if raw:
+                title, preview = extract_note_preview(raw, query=q)
             else:
                 title, preview = self._title, self._preview
             self.title_label.set_markup(highlight_pango_markup(title, q))
@@ -223,19 +250,37 @@ class NoteThumbnail(Gtk.Box):
             self.body_label.set_use_markup(False)
             self.body_label.set_text(self._preview)
 
-    def set_content(self, title: str, preview: str, raw_content: str = "") -> None:
+    def set_content(self, title: str, preview: str, raw_content: str = "", content_provider=None) -> None:
         self._title = title
         self._preview = preview
-        if raw_content or not self._raw_content:
+        if content_provider is not None:
+            self._content_provider = content_provider
+        if raw_content:
             self._raw_content = raw_content
+        self._hydrated = True
         self._render_labels()
+
+    def dehydrate(self) -> None:
+        """Release label text and Pango layout memory for far-offscreen thumbnails."""
+        if not self._hydrated and not self._title and not self._preview:
+            return
+        self._hydrated = False
+        self._title = ""
+        self._preview = ""
+        self._raw_content = ""
+        self._query = ""
+        self.title_label.set_use_markup(False)
+        self.title_label.set_text("")
+        self.body_label.set_use_markup(False)
+        self.body_label.set_text("")
 
     def set_search_query(self, query: str) -> bool:
         """Update displayed snippet/highlighting for query; return True if query changed."""
         if query == self._query:
             return False
         self._query = query
-        self._render_labels()
+        if self._hydrated:
+            self._render_labels()
         return True
 
     def apply_paper_theme(self) -> None:
@@ -258,18 +303,27 @@ class NotesOverview:
 
         self._page_to_path: dict[Adw.TabPage, Path] = {}
         self._path_to_page: dict[str, Adw.TabPage] = {}
+        self._ordered_all: list[tuple[Path, bool]] = []
+        self._unloaded_prefix: list[Path] = []
+        self._search_injected: set[str] = set()
+        self._total_note_count: int = 0
         self._draft_page: Adw.TabPage | None = None
         self._populating = False
+        self._populated_once = False
         self._creating_tab = False
         self._page_selected_in_overview = False
         self._opened_from_blank = False
         self._search_signals_connected = False
+        self._scroll_signals_connected = False
+        self._loading_more = False
         self._chrome_customized = False
         self._updating_overview_title = False
         self._overview_title_widget: Adw.WindowTitle | None = None
         self._scroll_timeout_id: int | None = None
         self._focus_timeout_id: int | None = None
         self._search_reset_timeout_id: int | None = None
+        self._populate_idle_id: int | None = None
+        self._hydration_idle_id: int | None = None
 
         self.tab_view.connect("page-reordered", self._on_page_reordered)
         self.tab_view.connect("close-page", self._on_close_page)
@@ -284,7 +338,7 @@ class NotesOverview:
         wt = self._overview_title_widget
         if wt is None or self._updating_overview_title:
             return
-        n = self.tab_view.get_n_pages()
+        n = max(self.tab_view.get_n_pages(), self._total_note_count)
         desired = _("1 Note") if n == 1 else _("{count} Notes").format(count=n)
         if wt.get_title() != desired:
             self._updating_overview_title = True
@@ -326,20 +380,83 @@ class NotesOverview:
                 search_bar.connect("notify::search-mode-enabled", self._on_overview_search_mode_changed)
             self._search_signals_connected = True
 
+    def _ensure_scroll_listeners(self) -> None:
+        if self._scroll_signals_connected:
+            return
+        sw = _find_overview_scrolled_window(self.tab_overview)
+        if isinstance(sw, Gtk.ScrolledWindow):
+            sw.get_vadjustment().connect("value-changed", self._on_overview_scroll_changed)
+            self._scroll_signals_connected = True
+
+    def _on_overview_scroll_changed(self, vadj: Gtk.Adjustment) -> None:
+        if not self.tab_overview.get_open():
+            return
+        if (
+            not self._loading_more
+            and self._unloaded_prefix
+            and vadj.get_value() < 260.0
+            and not self._active_search_query().strip()
+        ):
+            self._load_older_batch()
+        self._schedule_viewport_hydration()
+
+    def _active_search_query(self) -> str:
+        if not self.tab_overview.get_open():
+            return ""
+        entry = _find_in_overview_chrome(self.tab_overview, Gtk.SearchEntry)
+        return entry.get_text() if isinstance(entry, Gtk.SearchEntry) else ""
+
     def _on_overview_search_changed(self, entry: Gtk.SearchEntry, *args) -> None:
         query = entry.get_text() if self.tab_overview.get_open() else ""
+        if query.strip():
+            self._ensure_search_matches_materialized(query)
         self._apply_search_highlight(query)
+        if not query.strip() and self.tab_overview.get_open():
+            self._schedule_viewport_hydration()
 
     def _on_overview_search_mode_changed(self, search_bar: Gtk.SearchBar, *args) -> None:
         if not search_bar.get_search_mode():
             self._apply_search_highlight("")
+            if self.tab_overview.get_open():
+                self._schedule_viewport_hydration()
+
+    @staticmethod
+    def _page_matches_query(page: Adw.TabPage, query: str) -> bool:
+        terms = [t.lower().strip() for t in query.split() if t.strip()]
+        if not terms:
+            return True
+        haystack = f"{page.get_title() or ''}\n{page.get_keyword() or ''}".lower()
+        return all(t in haystack for t in terms)
 
     def _apply_search_highlight(self, query: str) -> None:
+        q = query.strip()
         for i in range(self.tab_view.get_n_pages()):
             page = self.tab_view.get_nth_page(i)
+            if page is self._draft_page:
+                continue
             child = page.get_child()
-            if isinstance(child, NoteThumbnail) and child.set_search_query(query):
+            if not isinstance(child, NoteThumbnail):
+                continue
+            if not q:
+                if child._query:
+                    if child.set_search_query(""):
+                        page.invalidate_thumbnail()
+                continue
+            if not self._page_matches_query(page, q):
+                continue
+            hydrated_now = self._hydrate_page(page, query=query)
+            if child.set_search_query(query) or hydrated_now:
                 page.invalidate_thumbnail()
+
+    def _cancel_pending_populate(self) -> None:
+        if self._populate_idle_id is not None:
+            GLib.source_remove(self._populate_idle_id)
+            self._populate_idle_id = None
+
+    def _cancel_pending_hydration(self) -> None:
+        if self._hydration_idle_id is not None:
+            GLib.source_remove(self._hydration_idle_id)
+            self._hydration_idle_id = None
 
     def _cancel_pending_scroll(self) -> None:
         if self._scroll_timeout_id is not None:
@@ -364,6 +481,7 @@ class NotesOverview:
         entry = _find_in_overview_chrome(self.tab_overview, Gtk.SearchEntry)
         if isinstance(entry, Gtk.SearchEntry) and entry.get_text():
             entry.set_text("")
+        self._trim_search_injected_pages()
 
     def _schedule_search_reset(self) -> None:
         self._cancel_pending_search_reset()
@@ -491,10 +609,259 @@ class NotesOverview:
             finally:
                 self._populating = False
 
+    def schedule_populate(self) -> None:
+        """Defer initial overview population until after the editor window finishes presenting."""
+        self._cancel_pending_populate()
+
+        def run_populate() -> bool:
+            self._populate_idle_id = None
+            self.populate()
+            if hasattr(self.parent_window, "get_current_editor"):
+                self.sync_selected_editor(self.parent_window.get_current_editor())
+            return False
+
+        self._populate_idle_id = GLib.idle_add(run_populate)
+
+    def _open_editors_map(self) -> dict[str, "NoteEditor"]:
+        open_editors: dict[str, "NoteEditor"] = {}
+        carousel = getattr(self.parent_window, "carousel", None)
+        if carousel is not None:
+            for i in range(carousel.get_n_pages()):
+                ed = cast("NoteEditor", carousel.get_nth_page(i))
+                if ed.file_path:
+                    open_editors[Path(ed.file_path).name] = ed
+        return open_editors
+
+    def _get_content_for_path(
+        self, f: Path | None, open_editors: dict[str, "NoteEditor"] | None = None
+    ) -> str | None:
+        if f is None:
+            return None
+        editors = open_editors if open_editors is not None else self._open_editors_map()
+        if f.name in editors:
+            ed = editors[f.name]
+            start, end = ed.buffer.get_bounds()
+            content = ed.buffer.get_text(start, end, True)
+            return content if content.strip() else None
+        entry = self.note_index.load(f)
+        if entry is None or entry.get("blank", False):
+            return None
+        return entry.get("content", "")
+
+    def _make_content_provider(self, f: Path):
+        return lambda: self._get_content_for_path(f) or ""
+
+    def _hydrate_page(self, page: Adw.TabPage, query: str = "") -> bool:
+        if page is self._draft_page:
+            return False
+        child = page.get_child()
+        if not isinstance(child, NoteThumbnail):
+            return False
+        changed = False
+        if not child._hydrated:
+            f = self._page_to_path.get(page)
+            content = self._get_content_for_path(f)
+            if content is None:
+                content = page.get_keyword() or page.get_title() or ""
+            title, preview = extract_note_preview(content)
+            child.set_content(
+                title,
+                preview,
+                content_provider=self._make_content_provider(f) if f is not None else None,
+            )
+            if query:
+                child.set_search_query(query)
+            changed = True
+        if not page.get_live_thumbnail():
+            page.set_live_thumbnail(True)
+            changed = True
+        if changed:
+            page.invalidate_thumbnail()
+        return changed
+
+    def _dehydrate_page(self, page: Adw.TabPage) -> None:
+        if page is self._draft_page or page.get_selected():
+            return
+        child = page.get_child()
+        if isinstance(child, NoteThumbnail) and child._hydrated:
+            child.dehydrate()
+        if page.get_live_thumbnail():
+            page.set_live_thumbnail(False)
+
+    def _prewarm_initial_hydration(self, active_page: Adw.TabPage | None) -> None:
+        """Hydrate cards likely visible immediately on open (top, bottom, and around active note)."""
+        n_pages = self.tab_view.get_n_pages()
+        if n_pages == 0:
+            return
+        if n_pages <= DEHYDRATE_PAGE_THRESHOLD:
+            for i in range(n_pages):
+                self._hydrate_page(self.tab_view.get_nth_page(i))
+            return
+
+        keep_indices: set[int] = set(range(0, min(8, n_pages)))
+        keep_indices.update(range(max(0, n_pages - 14), n_pages))
+        if active_page is not None:
+            for idx in range(n_pages):
+                if self.tab_view.get_nth_page(idx) is active_page:
+                    keep_indices.update(range(max(0, idx - 6), min(n_pages, idx + 7)))
+                    break
+
+        for idx in range(n_pages):
+            page = self.tab_view.get_nth_page(idx)
+            if idx in keep_indices:
+                self._hydrate_page(page)
+            else:
+                self._dehydrate_page(page)
+
+    def _schedule_viewport_hydration(self) -> None:
+        if self._hydration_idle_id is not None:
+            return
+
+        def run_sync() -> bool:
+            self._hydration_idle_id = None
+            self._sync_visible_hydration()
+            return False
+
+        self._hydration_idle_id = GLib.idle_add(run_sync)
+
+    def _sync_visible_hydration(self) -> None:
+        if not self.tab_overview.get_open():
+            return
+        sw = _find_overview_scrolled_window(self.tab_overview)
+        if not isinstance(sw, Gtk.ScrolledWindow):
+            return
+        page_size = sw.get_vadjustment().get_page_size()
+        if page_size <= 0:
+            return
+        n_pages = self.tab_view.get_n_pages()
+        active_query = self._active_search_query()
+        has_query = bool(active_query.strip())
+
+        for thumb_widget in _find_descendants_by_type_name(sw, "AdwTabThumbnail"):
+            if not thumb_widget.get_visible():
+                continue
+            try:
+                page = thumb_widget.get_property("page")
+            except Exception:
+                continue
+            if not isinstance(page, Adw.TabPage) or page is self._draft_page:
+                continue
+            ok, rect = thumb_widget.compute_bounds(sw)
+            if not ok or rect.size.height <= 0:
+                continue
+            top_y = rect.origin.y
+            bot_y = rect.origin.y + rect.size.height
+            if bot_y >= -HYDRATE_BUFFER_PX and top_y <= page_size + HYDRATE_BUFFER_PX:
+                self._hydrate_page(page, query=active_query)
+            elif (
+                n_pages > DEHYDRATE_PAGE_THRESHOLD
+                and not has_query
+                and (bot_y < -DEHYDRATE_FAR_PX or top_y > page_size + DEHYDRATE_FAR_PX)
+            ):
+                self._dehydrate_page(page)
+
+    def _load_older_batch(self) -> None:
+        if self._loading_more or not self._unloaded_prefix:
+            return
+        sw = _find_overview_scrolled_window(self.tab_overview)
+        vadj = sw.get_vadjustment() if isinstance(sw, Gtk.ScrolledWindow) else None
+        old_upper = vadj.get_upper() if vadj is not None else 0.0
+        old_val = vadj.get_value() if vadj is not None else 0.0
+
+        batch = self._unloaded_prefix[-LOAD_MORE_BATCH:]
+        self._unloaded_prefix = self._unloaded_prefix[:-LOAD_MORE_BATCH]
+        open_editors = self._open_editors_map()
+        insert_pos = self.tab_view.get_n_pinned_pages()
+
+        self._loading_more = True
+        self._populating = True
+        try:
+            for f in batch:
+                if f.name in self._path_to_page:
+                    self._search_injected.discard(f.name)
+                    continue
+                content = self._get_content_for_path(f, open_editors)
+                if content is None:
+                    continue
+                self._insert_note_page(f, False, content, position=insert_pos, hydrate=False)
+                insert_pos += 1
+        finally:
+            self._populating = False
+            self._loading_more = False
+
+        if vadj is not None and old_upper > 0:
+            def restore_scroll() -> bool:
+                new_upper = vadj.get_upper()
+                delta = new_upper - old_upper
+                if delta > 0:
+                    vadj.set_value(old_val + delta)
+                self._sync_visible_hydration()
+                return False
+            GLib.idle_add(restore_scroll)
+
+    def _ensure_search_matches_materialized(self, query: str) -> None:
+        if not self._unloaded_prefix:
+            return
+        terms = [t.lower().strip() for t in query.split() if t.strip()]
+        if not terms:
+            return
+        open_editors = self._open_editors_map()
+        insert_pos = self.tab_view.get_n_pinned_pages()
+        added = 0
+        self._populating = True
+        try:
+            for f in self._unloaded_prefix:
+                if f.name in self._path_to_page:
+                    continue
+                if f.name in open_editors:
+                    content = self._get_content_for_path(f, open_editors)
+                    if not content:
+                        continue
+                    haystack = content.lower()
+                    if not all(t in haystack for t in terms):
+                        continue
+                else:
+                    entry = self.note_index.load(f)
+                    if entry is None or entry.get("blank", False):
+                        continue
+                    if not match_all_terms(entry, terms):
+                        continue
+                    content = entry.get("content", "")
+                page = self._insert_note_page(f, False, content, position=insert_pos, hydrate=True)
+                self._search_injected.add(f.name)
+                insert_pos += 1
+                added += 1
+                if len(self._search_injected) >= MAX_SEARCH_CARDS or added >= MAX_SEARCH_CARDS:
+                    break
+        finally:
+            self._populating = False
+
+    def _trim_search_injected_pages(self) -> None:
+        if not self._search_injected:
+            return
+        unloaded_names = {p.name for p in self._unloaded_prefix}
+        selected = self.tab_view.get_selected_page()
+        self._populating = True
+        try:
+            for name in list(self._search_injected):
+                if name not in unloaded_names:
+                    self._search_injected.discard(name)
+                    continue
+                page = self._path_to_page.get(name)
+                if page is None or page is selected:
+                    continue
+                self._path_to_page.pop(name, None)
+                self._page_to_path.pop(page, None)
+                self.tab_view.close_page(page)
+                self._search_injected.discard(name)
+        finally:
+            self._populating = False
+
     def open_overview(self, search_active: bool = False, initial_search: str | None = None) -> None:
         """Flush pending unsaved buffer, sync thumbnails, and open native Adw.TabOverview."""
         self._ensure_search_listeners()
         self._customize_overview_chrome()
+        self._cancel_pending_populate()
         self._cancel_pending_focus()
         self._cancel_pending_search_reset()
 
@@ -517,6 +884,19 @@ class NotesOverview:
             page = self._ensure_draft_page()
         else:
             page = self._path_to_page.get(Path(active_path).name) if active_path is not None else None
+            if page is None and active_path is not None:
+                ap = Path(active_path)
+                content = self._get_content_for_path(ap)
+                if content is not None:
+                    is_pinned = self.parent_window.metadata.get(ap.name, {}).get("pinned", False)
+                    insert_pos = 0 if is_pinned else self.tab_view.get_n_pinned_pages()
+                    self._populating = True
+                    try:
+                        page = self._insert_note_page(ap, is_pinned, content, position=insert_pos, hydrate=True)
+                        if ap in self._unloaded_prefix:
+                            self._unloaded_prefix.remove(ap)
+                    finally:
+                        self._populating = False
 
         if page is not None and self.tab_view.get_selected_page() is not page:
             self._populating = True
@@ -525,12 +905,18 @@ class NotesOverview:
             finally:
                 self._populating = False
 
+        self._prewarm_initial_hydration(page)
         self._page_selected_in_overview = False
         self._creating_tab = False
 
-        if hasattr(self.parent_window, "view_stack"):
+        if hasattr(self.parent_window, "view_stack") and isinstance(self.parent_window.view_stack, Gtk.Stack):
             self.parent_window.view_stack.set_transition_type(Gtk.StackTransitionType.NONE)
             self.parent_window.view_stack.set_visible_child_name("overview_backing")
+        elif hasattr(self.parent_window, "carousel") and hasattr(self.parent_window.carousel, "set_visible"):
+            self.parent_window.carousel.set_visible(False)
+
+        self.tab_view.set_can_target(True)
+        self.tab_view.set_can_focus(True)
 
         if getattr(self.parent_window, "is_slate_mode", False):
             self.parent_window.toolbar_view.set_reveal_top_bars(True)
@@ -541,11 +927,13 @@ class NotesOverview:
             positioned = self._scroll_overview_to_active_now()
 
         self.tab_overview.set_open(True)
+        self._ensure_scroll_listeners()
 
         if search_active:
             self.activate_search(initial_search)
         elif not positioned:
             self._schedule_scroll_to_active()
+        self._schedule_viewport_hydration()
 
     def activate_search(self, initial_search: str | None = None) -> None:
         """Activate Adw.TabOverview's built-in search bar and optionally pre-fill query."""
@@ -558,7 +946,10 @@ class NotesOverview:
             if initial_search is not None:
                 entry.set_text(initial_search)
                 entry.set_position(-1)
-            self._apply_search_highlight(entry.get_text())
+            q = entry.get_text()
+            if q.strip():
+                self._ensure_search_matches_materialized(q)
+            self._apply_search_highlight(q)
             entry.grab_focus()
 
     def on_shown(self) -> None:
@@ -600,17 +991,35 @@ class NotesOverview:
             page.set_keyword(content)
         child = page.get_child()
         if isinstance(child, NoteThumbnail):
-            child.set_content(title, preview, raw_content=content)
+            if child._hydrated:
+                child.set_content(title, preview, content_provider=self._make_content_provider(f))
+            else:
+                child._content_provider = self._make_content_provider(f)
         self._page_to_path[page] = f
         self._path_to_page[f.name] = page
 
-    def _append_note_page(self, f: Path, is_pinned: bool, content: str) -> Adw.TabPage:
+    def _insert_note_page(
+        self,
+        f: Path,
+        is_pinned: bool,
+        content: str,
+        position: int | None = None,
+        hydrate: bool = True,
+    ) -> Adw.TabPage:
         title, preview = extract_note_preview(content)
-        thumb = NoteThumbnail(title, preview, raw_content=content)
-        page = self.tab_view.append(thumb)
+        thumb = NoteThumbnail(
+            title,
+            preview,
+            content_provider=self._make_content_provider(f),
+            hydrated=hydrate,
+        )
+        if position is None:
+            page = self.tab_view.append(thumb)
+        else:
+            page = self.tab_view.insert(thumb, position)
         page.set_title(title)
         page.set_keyword(content)
-        page.set_live_thumbnail(True)
+        page.set_live_thumbnail(hydrate)
         if is_pinned:
             self.tab_view.set_page_pinned(page, True)
 
@@ -618,38 +1027,42 @@ class NotesOverview:
         self._path_to_page[f.name] = page
         return page
 
+    def _append_note_page(self, f: Path, is_pinned: bool, content: str, hydrate: bool = True) -> Adw.TabPage:
+        return self._insert_note_page(f, is_pinned, content, position=None, hydrate=hydrate)
+
     def populate(self) -> None:
-        """Sync Adw.TabView with pinned and queue-ordered notes incrementally when possible."""
+        """Sync Adw.TabView with pinned and queue-ordered notes, windowing huge libraries."""
+        self._cancel_pending_populate()
         self._populating = True
         try:
             pinned_files, queue_files = self._get_ordered_files()
+            open_editors = self._open_editors_map()
 
-            open_editors: dict[str, "NoteEditor"] = {}
-            carousel = getattr(self.parent_window, "carousel", None)
-            if carousel is not None:
-                for i in range(carousel.get_n_pages()):
-                    ed = cast("NoteEditor", carousel.get_nth_page(i))
-                    if ed.file_path:
-                        open_editors[Path(ed.file_path).name] = ed
+            valid_paths = pinned_files + queue_files
+            self.note_index.prune(valid_paths)
 
-            desired_entries: list[tuple[Path, bool, str]] = []
-            for is_pinned, group in ((True, pinned_files), (False, queue_files)):
+            pinned_entries: list[tuple[Path, bool, str]] = []
+            queue_entries: list[tuple[Path, bool, str]] = []
+            for is_pinned, group, target_list in (
+                (True, pinned_files, pinned_entries),
+                (False, queue_files, queue_entries),
+            ):
                 for f in group:
-                    if f.name in open_editors:
-                        ed = open_editors[f.name]
-                        start, end = ed.buffer.get_bounds()
-                        content = ed.buffer.get_text(start, end, True)
-                        if not content.strip():
-                            continue
-                    else:
-                        entry = self.note_index.load(f)
-                        if entry is None or entry.get("blank", False):
-                            continue
-                        content = entry.get("content", "")
-                    desired_entries.append((f, is_pinned, content))
+                    content = self._get_content_for_path(f, open_editors)
+                    if content is None:
+                        continue
+                    target_list.append((f, is_pinned, content))
 
-            if not desired_entries:
+            all_entries = pinned_entries + queue_entries
+            self._ordered_all = [(f, pin) for f, pin, _ in all_entries]
+            self._populated_once = True
+
+            if not all_entries:
+                self._unloaded_prefix = []
+                self._search_injected.clear()
+                self._total_note_count = 1
                 if self.tab_view.get_n_pages() == 1 and not self._page_to_path:
+                    self._sync_overview_title()
                     return
                 self._draft_page = None
                 while self.tab_view.get_n_pages() > 0:
@@ -663,8 +1076,20 @@ class NotesOverview:
                 page.set_title(_("Default"))
                 page.set_live_thumbnail(True)
                 self._draft_page = page
+                self._sync_overview_title()
                 return
 
+            self._total_note_count = len(all_entries) + 1
+            if len(queue_entries) > MAX_INITIAL_CARDS:
+                prefix_entries = queue_entries[:-MAX_INITIAL_CARDS]
+                tail_queue = queue_entries[-MAX_INITIAL_CARDS:]
+                self._unloaded_prefix = [f for f, _pin, _c in prefix_entries]
+                desired_entries = pinned_entries + tail_queue
+            else:
+                self._unloaded_prefix = []
+                desired_entries = all_entries
+
+            self._search_injected.clear()
             desired_spec = [(f.name, pin) for f, pin, _ in desired_entries]
             current_spec = self._current_page_spec()
 
@@ -673,6 +1098,7 @@ class NotesOverview:
                 for page, (f, _pin, content) in zip(self._real_note_pages(), desired_entries):
                     self._update_page_in_place(page, f, content)
                 self._ensure_draft_page()
+                self._sync_overview_title()
                 return
 
             if (
@@ -686,8 +1112,9 @@ class NotesOverview:
                 for page, (f, _pin, content) in zip(self._real_note_pages(), desired_entries[:-1]):
                     self._update_page_in_place(page, f, content)
                 last_f, last_pin, last_content = desired_entries[-1]
-                self._append_note_page(last_f, last_pin, last_content)
+                self._append_note_page(last_f, last_pin, last_content, hydrate=True)
                 self._ensure_draft_page()
+                self._sync_overview_title()
                 return
 
             self._draft_page = None
@@ -699,9 +1126,13 @@ class NotesOverview:
             self._page_to_path.clear()
             self._path_to_page.clear()
 
-            for f, is_pinned, content in desired_entries:
-                self._append_note_page(f, is_pinned, content)
+            n_desired = len(desired_entries)
+            eager_hydrate_all = n_desired <= DEHYDRATE_PAGE_THRESHOLD
+            for idx, (f, is_pinned, content) in enumerate(desired_entries):
+                hydrate = eager_hydrate_all or idx < 8 or idx >= n_desired - 14
+                self._append_note_page(f, is_pinned, content, hydrate=hydrate)
             self._ensure_draft_page()
+            self._sync_overview_title()
         finally:
             self._populating = False
 
@@ -807,6 +1238,7 @@ class NotesOverview:
             return
 
         self._cancel_pending_scroll()
+        self._cancel_pending_hydration()
         selected_page = self.tab_view.get_selected_page()
         selected_path = self._page_to_path.get(selected_page) if selected_page is not None else None
 
@@ -814,9 +1246,13 @@ class NotesOverview:
         # so Adw.TabOverview zooms out of the isolated searched card location.
         self._schedule_search_reset()
 
-        if hasattr(self.parent_window, "view_stack"):
+        self.tab_view.set_can_target(False)
+        self.tab_view.set_can_focus(False)
+        if hasattr(self.parent_window, "view_stack") and isinstance(self.parent_window.view_stack, Gtk.Stack):
             self.parent_window.view_stack.set_transition_type(Gtk.StackTransitionType.NONE)
             self.parent_window.view_stack.set_visible_child_name("editor")
+        elif hasattr(self.parent_window, "carousel") and hasattr(self.parent_window.carousel, "set_visible"):
+            self.parent_window.carousel.set_visible(True)
 
         if getattr(self.parent_window, "is_slate_mode", False):
             self.parent_window.toolbar_view.set_reveal_top_bars(False)
@@ -884,9 +1320,15 @@ class NotesOverview:
     def _finish_delete_page(self, tab_view: Adw.TabView, page: Adw.TabPage, file_path: Path) -> None:
         self._page_to_path.pop(page, None)
         self._path_to_page.pop(file_path.name, None)
+        self._search_injected.discard(file_path.name)
+        self._unloaded_prefix = [p for p in self._unloaded_prefix if p.name != file_path.name]
+        self._ordered_all = [(p, pin) for p, pin in self._ordered_all if p.name != file_path.name]
+        if self._total_note_count > 0:
+            self._total_note_count -= 1
         if hasattr(self.parent_window, "perform_delete_file"):
             self.parent_window.perform_delete_file(file_path)
         tab_view.close_page_finish(page, True)
+        self._sync_overview_title()
 
     def _on_page_reordered(self, tab_view: Adw.TabView, page: Adw.TabPage, position: int) -> None:
         if self._populating:
@@ -894,14 +1336,17 @@ class NotesOverview:
         self._sync_order_from_tab_view()
 
     def _sync_order_from_tab_view(self) -> None:
-        ordered_files: list[str] = []
+        visible_unpinned: list[str] = []
         for i in range(self.tab_view.get_n_pages()):
             page = self.tab_view.get_nth_page(i)
             if page is self._draft_page or page.get_pinned():
                 continue
             path = self._page_to_path.get(page)
             if path is not None:
-                ordered_files.append(path.name)
+                visible_unpinned.append(path.name)
+
+        visible_set = set(visible_unpinned)
+        ordered_files = [p.name for p in self._unloaded_prefix if p.name not in visible_set] + visible_unpinned
 
         if self._draft_page is not None:
             n_pages = self.tab_view.get_n_pages()

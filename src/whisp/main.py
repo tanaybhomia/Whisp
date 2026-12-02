@@ -23,7 +23,7 @@ class WhispApp(Adw.Application):
 
     def do_startup(self):
         Adw.Application.do_startup(self)
-        
+  
         # Add local icon directory to search path for testing
         from pathlib import Path
         display = Gdk.Display.get_default()

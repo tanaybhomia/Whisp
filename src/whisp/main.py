@@ -140,6 +140,12 @@ class WhispApp(Adw.Application):
             .whisp-support-btn:hover {
                 background-color: rgba(255, 255, 255, 0.35);
             }
+            .whisp-spotlight-btn {
+                border-radius: 24px;
+                font-weight: bold;
+                padding: 7px 20px;
+                min-height: 0;
+            }
         """)
         display = Gdk.Display.get_default()
         if display:

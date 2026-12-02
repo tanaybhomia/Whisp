@@ -92,7 +92,7 @@ class WhatsNewWindow(Adw.Window):
         spotlight.append(spot_header)
 
         spot_body = Gtk.Label(
-            label=_("Search all the notes with highlighted previews, Drag and Drop the notes or delete them."),
+            label=_("Search all the notes with highlighted previews, Drag and Drop the notes or delete them. Trigger it with Ctrl+O."),
             wrap=True,
             xalign=0,
             halign=Gtk.Align.FILL,
@@ -100,12 +100,11 @@ class WhatsNewWindow(Adw.Window):
         spot_body.add_css_class("dim-label")
         spotlight.append(spot_body)
 
-        spot_actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        spot_actions.set_margin_top(2)
-
         self.try_overview_btn = Gtk.Button(label=_("Try Notes Overview"))
         self.try_overview_btn.add_css_class("suggested-action")
-        self.try_overview_btn.add_css_class("pill")
+        self.try_overview_btn.add_css_class("whisp-spotlight-btn")
+        self.try_overview_btn.set_halign(Gtk.Align.CENTER)
+        self.try_overview_btn.set_margin_top(2)
 
         def on_try_overview(_btn):
             self.close()
@@ -113,16 +112,7 @@ class WhatsNewWindow(Adw.Window):
                 GLib.idle_add(lambda: [parent_win.open_overview(search_active=False), False][-1])
 
         self.try_overview_btn.connect("clicked", on_try_overview)
-        spot_actions.append(self.try_overview_btn)
-
-        shortcut_hint = Gtk.Label(label="Ctrl+O")
-        shortcut_hint.add_css_class("caption")
-        shortcut_hint.add_css_class("dim-label")
-        shortcut_hint.set_hexpand(True)
-        shortcut_hint.set_xalign(1.0)
-        spot_actions.append(shortcut_hint)
-
-        spotlight.append(spot_actions)
+        spotlight.append(self.try_overview_btn)
         content_box.append(spotlight)
 
         for r_idx, rel in enumerate(rels_to_show):

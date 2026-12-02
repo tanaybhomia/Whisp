@@ -16,6 +16,7 @@ from whisp.dialogs.about import (
     open_donate_url
 )
 from whisp.dialogs.shortcuts import show_shortcuts_dialog
+from whisp.dialogs.whats_new import WhatsNewWindow
 from whisp.dialogs.export import export_note
 from whisp.editor import NoteEditor
 
@@ -91,6 +92,15 @@ class TestAboutAndExport(unittest.TestCase):
                     if f"'{rel_path}'" not in content and f'"{rel_path}"' not in content:
                         missing.append(rel_path)
         self.assertEqual(missing, [], f"Python files in src/ missing from src/meson.build: {missing}")
+
+    def test_whats_new_window_spotlight_and_try_overview(self):
+        ver, releases = get_latest_release_info(only_latest=True, as_list=True)
+        self.assertGreaterEqual(len(releases), 1)
+        mock_parent = MagicMock()
+        mock_parent.__class__ = Adw.ApplicationWindow
+        win = WhatsNewWindow(None, ver, releases[0].get("date", ""), releases)
+        self.assertEqual(win.try_overview_btn.get_label(), "Try Notes Overview")
+        win.close()
 
 
 if __name__ == "__main__":

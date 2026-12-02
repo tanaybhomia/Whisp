@@ -75,6 +75,17 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="1.8.0" date="2026-12-02">
+      <description>
+        <p><em>Notes Overview, In-Note Search, and Find &amp; Replace</em></p>
+        <p><em>New Features</em></p>
+        <ul>
+          <li>Notes Overview: Press <code>Ctrl+O</code> (or click the grid button) to browse all notes visually, reorder cards by dragging, pin important notes, and search your entire library with highlighted preview snippets.</li>
+          <li>Find in Current Note: Press <code>Ctrl+F</code> to search inside long notes with Regular Expressions, Case Sensitive, and Match Whole Word Only options.</li>
+          <li>Find and Replace: Press <code>Ctrl+H</code> to replace individual matches or all matches at once—including regex capture groups—undoable in a single step with <code>Ctrl+Z</code>.</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.7.0" date="2026-11-14">
       <description>
         <p><em>Smart Paste Module, Linux Mobile Support, and Dynamic Lists</em></p>

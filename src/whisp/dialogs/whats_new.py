@@ -69,7 +69,62 @@ class WhatsNewWindow(Adw.Window):
         scroll.set_vexpand(True)
         
         content_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0, margin_start=24, margin_end=24, margin_bottom=20)
-        
+
+        # Spotlight Card for Notes Overview & updated search shortcuts
+        spotlight = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        spotlight.add_css_class("card")
+        spotlight.add_css_class("whisp-spotlight-card")
+        spotlight.set_margin_top(4)
+        spotlight.set_margin_bottom(14)
+
+        spot_header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        spot_icon = Gtk.Image.new_from_icon_name("view-grid-symbolic")
+        spot_icon.set_pixel_size(22)
+        spot_header.append(spot_icon)
+
+        spot_title = Gtk.Label(
+            label=_("Notes Overview"),
+            halign=Gtk.Align.START,
+            hexpand=True,
+        )
+        spot_title.add_css_class("heading")
+        spot_header.append(spot_title)
+        spotlight.append(spot_header)
+
+        spot_body = Gtk.Label(
+            label=_("Search all the notes with highlighted previews, Drag and Drop the notes or delete them."),
+            wrap=True,
+            xalign=0,
+            halign=Gtk.Align.FILL,
+        )
+        spot_body.add_css_class("dim-label")
+        spotlight.append(spot_body)
+
+        spot_actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        spot_actions.set_margin_top(2)
+
+        self.try_overview_btn = Gtk.Button(label=_("Try Notes Overview"))
+        self.try_overview_btn.add_css_class("suggested-action")
+        self.try_overview_btn.add_css_class("pill")
+
+        def on_try_overview(_btn):
+            self.close()
+            if parent_win is not None and hasattr(parent_win, "open_overview"):
+                GLib.idle_add(lambda: [parent_win.open_overview(search_active=False), False][-1])
+
+        self.try_overview_btn.connect("clicked", on_try_overview)
+        spot_actions.append(self.try_overview_btn)
+
+        shortcut_hint = Gtk.Label(label="Ctrl+O")
+        shortcut_hint.add_css_class("caption")
+        shortcut_hint.add_css_class("dim-label")
+        shortcut_hint.set_hexpand(True)
+        shortcut_hint.set_xalign(1.0)
+        spot_actions.append(shortcut_hint)
+
+        spotlight.append(spot_actions)
+        content_box.append(spotlight)
+
         for r_idx, rel in enumerate(rels_to_show):
             rel_ver = rel.get("version", "")
             rel_date = rel.get("date", "")

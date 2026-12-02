@@ -80,6 +80,7 @@ class WhispWindow(Adw.ApplicationWindow):
         self._ignore_pin_toggle = False
 
         self.toolbar_view = Adw.ToolbarView()
+        self.toolbar_view.add_css_class("whisp-main-surface")
         self.tab_overview = Adw.TabOverview()
         self.tab_overview.set_child(self.toolbar_view)
 
@@ -1247,6 +1248,10 @@ class WhispWindow(Adw.ApplicationWindow):
             box-shadow: inset 0 0 0 2px @window_bg_color;
         }}
 
+        .whisp-main-surface {{
+            background-color: @view_bg_color;
+            color: @window_fg_color;
+        }}
         .whisp-note-thumbnail {{
             background-color: @view_bg_color;
             padding: 28px 32px;

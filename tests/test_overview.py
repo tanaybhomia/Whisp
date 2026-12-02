@@ -408,6 +408,55 @@ class TestOverview(unittest.TestCase):
                 if orig_data_dir is not None:
                     config.config_data["data_dir"] = orig_data_dir
 
+    def test_search_narrowing_from_broad_query_and_editing_unloaded_note(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_path = Path(tmpdir)
+            now = time.time()
+            # 160 notes so unloaded_prefix has 100 notes (> MAX_SEARCH_CARDS = 80)
+            for i in range(160):
+                f = tmp_path / f"note_{i:03d}.md"
+                body = "apple_unique_target" if i == 95 else f"alpha generic line {i}"
+                f.write_text(f"# Alpha {i}\n{body}", encoding="utf-8")
+                os.utime(f, (now - (200 - i), now - (200 - i)))
+
+            orig_data_dir = config.config_data.get("data_dir")
+            try:
+                config.config_data["data_dir"] = str(tmp_path)
+                self.overview.populate()
+                self.assertEqual(len(self.overview._unloaded_prefix), 100)
+                self.assertNotIn("note_095.md", self.overview._path_to_page)
+
+                # Broad query saturates MAX_SEARCH_CARDS (notes 000..079)
+                self.tab_overview.set_open(True)
+                self.overview.activate_search("alpha")
+                self.assertEqual(len(self.overview._search_injected), 80)
+                self.assertNotIn("note_095.md", self.overview._path_to_page)
+
+                # Refining query must evict non-matching injected pages and find note_095
+                self.overview.activate_search("apple_unique_target")
+                self.assertIn("note_095.md", self.overview._path_to_page)
+                self.assertNotIn("note_000.md", self.overview._path_to_page)
+
+                self.overview._reset_search_state()
+                self.tab_overview.set_open(False)
+
+                # Editing an older unloaded note must not hijack the trailing Default draft card
+                old_file = tmp_path / "note_010.md"
+                mock_old_ed = MagicMock()
+                mock_old_ed.file_path = old_file
+                mock_old_ed.buffer.get_bounds.return_value = ("s", "e")
+                mock_old_ed.buffer.get_text.return_value = "# Edited Old Note\nFresh content"
+
+                draft_before = self.overview._draft_page
+                self.overview.update_editor_page(mock_old_ed)
+                self.assertIs(self.overview._draft_page, draft_before)
+                self.assertEqual(self.overview._draft_page.get_title(), "Default")
+                self.assertIn("note_010.md", self.overview._path_to_page)
+                self.assertTrue(all(p.name != "note_010.md" for p in self.overview._unloaded_prefix))
+            finally:
+                if orig_data_dir is not None:
+                    config.config_data["data_dir"] = orig_data_dir
+
 
 if __name__ == "__main__":
     unittest.main()

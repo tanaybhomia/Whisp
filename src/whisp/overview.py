@@ -306,6 +306,7 @@ class NotesOverview:
         self._ordered_all: list[tuple[Path, bool]] = []
         self._unloaded_prefix: list[Path] = []
         self._search_injected: set[str] = set()
+        self._last_search_query: str = ""
         self._total_note_count: int = 0
         self._draft_page: Adw.TabPage | None = None
         self._populating = False
@@ -408,15 +409,22 @@ class NotesOverview:
 
     def _on_overview_search_changed(self, entry: Gtk.SearchEntry, *args) -> None:
         query = entry.get_text() if self.tab_overview.get_open() else ""
+        if query == self._last_search_query:
+            return
+        self._last_search_query = query
         if query.strip():
             self._ensure_search_matches_materialized(query)
+        else:
+            self._trim_search_injected_pages()
         self._apply_search_highlight(query)
         if not query.strip() and self.tab_overview.get_open():
             self._schedule_viewport_hydration()
 
     def _on_overview_search_mode_changed(self, search_bar: Gtk.SearchBar, *args) -> None:
         if not search_bar.get_search_mode():
+            self._last_search_query = ""
             self._apply_search_highlight("")
+            self._trim_search_injected_pages()
             if self.tab_overview.get_open():
                 self._schedule_viewport_hydration()
 
@@ -474,6 +482,7 @@ class NotesOverview:
             self._search_reset_timeout_id = None
 
     def _reset_search_state(self) -> None:
+        self._last_search_query = ""
         self._apply_search_highlight("")
         search_bar = _find_in_overview_chrome(self.tab_overview, Gtk.SearchBar)
         if isinstance(search_bar, Gtk.SearchBar) and search_bar.get_search_mode():
@@ -805,11 +814,28 @@ class NotesOverview:
         terms = [t.lower().strip() for t in query.split() if t.strip()]
         if not terms:
             return
-        open_editors = self._open_editors_map()
-        insert_pos = self.tab_view.get_n_pinned_pages()
-        added = 0
+
+        selected = self.tab_view.get_selected_page()
         self._populating = True
         try:
+            # First prune previously search-injected pages that no longer match the narrowed query
+            for name in list(self._search_injected):
+                page = self._path_to_page.get(name)
+                if page is None:
+                    self._search_injected.discard(name)
+                    continue
+                if page is selected or self._page_matches_query(page, query):
+                    continue
+                self._path_to_page.pop(name, None)
+                self._page_to_path.pop(page, None)
+                self.tab_view.close_page(page)
+                self._search_injected.discard(name)
+
+            if len(self._search_injected) >= MAX_SEARCH_CARDS:
+                return
+
+            open_editors = self._open_editors_map()
+            insert_pos = self.tab_view.get_n_pinned_pages()
             for f in self._unloaded_prefix:
                 if f.name in self._path_to_page:
                     continue
@@ -827,11 +853,10 @@ class NotesOverview:
                     if not match_all_terms(entry, terms):
                         continue
                     content = entry.get("content", "")
-                page = self._insert_note_page(f, False, content, position=insert_pos, hydrate=True)
+                self._insert_note_page(f, False, content, position=insert_pos, hydrate=False)
                 self._search_injected.add(f.name)
                 insert_pos += 1
-                added += 1
-                if len(self._search_injected) >= MAX_SEARCH_CARDS or added >= MAX_SEARCH_CARDS:
+                if len(self._search_injected) >= MAX_SEARCH_CARDS:
                     break
         finally:
             self._populating = False
@@ -1153,7 +1178,16 @@ class NotesOverview:
 
         if page is None:
             is_pinned = self.parent_window.metadata.get(fname, {}).get("pinned", False)
-            if self._draft_page is not None and not is_pinned:
+            unloaded_idx = next((i for i, p in enumerate(self._unloaded_prefix) if p.name == fname), None)
+            if unloaded_idx is not None:
+                ap = self._unloaded_prefix.pop(unloaded_idx)
+                insert_pos = 0 if is_pinned else self.tab_view.get_n_pinned_pages()
+                self._populating = True
+                try:
+                    self._insert_note_page(ap, is_pinned, content, position=insert_pos, hydrate=True)
+                finally:
+                    self._populating = False
+            elif self._draft_page is not None and not is_pinned:
                 dp = self._draft_page
                 self._draft_page = None
                 self._update_page_in_place(dp, Path(editor.file_path), content)

@@ -1,4 +1,7 @@
+import gettext
 import re
+
+_ = gettext.gettext
 
 
 def iter_body_match_offsets(text, term, low=None):

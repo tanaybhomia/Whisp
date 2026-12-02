@@ -48,7 +48,7 @@ SHORTCUTS_XML = """
         </child>
         <child>
           <object class="AdwShortcutsItem">
-            <property name="title">Search Notes</property>
+            <property name="title">Notes Overview</property>
             <property name="action-name">win.search</property>
           </object>
         </child>

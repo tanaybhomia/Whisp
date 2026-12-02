@@ -319,7 +319,7 @@ class PreferencesDialog(Adw.PreferencesDialog):
         shortcut_categories = {
             _("Application"): {
                 "win.new-note": _("New Note"),
-                "win.search": _("Search Notes"),
+                "win.search": _("Notes Overview"),
                 "win.find-in-note": _("Find in Current Note"),
                 "win.find-and-replace": _("Find and Replace"),
                 "win.preferences": _("Preferences"),

@@ -172,6 +172,30 @@ class TestFindBar(unittest.TestCase):
         self.assertFalse(self.find_bar.get_reveal_child())
         self.assertFalse(self.find_bar.replace_entry.has_css_class("error"))
 
+    def test_adaptive_compact_layout_and_mode_radios(self):
+        self.find_bar.open_find(replace=False)
+        self.assertTrue(self.find_bar.mode_search_radio.get_active())
+        self.assertFalse(self.find_bar.mode_replace_radio.get_active())
+        self.assertFalse(self.find_bar.narrow_actions_row.get_visible())
+
+        # Switching mode via popover radio button activates Replace row
+        self.find_bar.mode_replace_radio.set_active(True)
+        self.assertTrue(self.find_bar.replace_row.get_visible())
+        self.assertIs(self.find_bar.replace_actions_box.get_parent(), self.find_bar.replace_row)
+        self.assertFalse(self.find_bar.narrow_actions_row.get_visible())
+
+        # Compact/narrow mode wraps Replace & Replace All onto row 3
+        self.find_bar.set_compact_mode(True)
+        self.assertIs(self.find_bar.replace_actions_box.get_parent(), self.find_bar.narrow_actions_row)
+        self.assertTrue(self.find_bar.narrow_actions_row.get_visible())
+        self.assertTrue(self.find_bar.replace_actions_box.get_homogeneous())
+
+        # Switching back to wide mode restores aligned inline layout
+        self.find_bar.set_compact_mode(False)
+        self.assertIs(self.find_bar.replace_actions_box.get_parent(), self.find_bar.replace_row)
+        self.assertFalse(self.find_bar.narrow_actions_row.get_visible())
+        self.assertFalse(self.find_bar.replace_actions_box.get_homogeneous())
+
 
 if __name__ == "__main__":
     unittest.main()

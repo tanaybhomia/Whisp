@@ -83,6 +83,7 @@
           <li>Notes Overview: Press <code>Ctrl+O</code> (or click the grid button) to browse all notes visually, reorder cards by dragging, pin important notes, and search your entire library with highlighted preview snippets.</li>
           <li>Find in Current Note: Press <code>Ctrl+F</code> to search inside long notes with Regular Expressions, Case Sensitive, and Match Whole Word Only options.</li>
           <li>Find and Replace: Press <code>Ctrl+H</code> to replace individual matches or all matches at once—including regex capture groups—undoable in a single step with <code>Ctrl+Z</code>.</li>
+          <li>Note Export: Export all the notes from your directory into a Zip file. This can be done by going into Preferences -> Storage -> Export</li>
         </ul>
       </description>
     </release>

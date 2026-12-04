@@ -263,7 +263,7 @@ class EditorListMixin:
             return
 
         start_iter, end_iter = self.buffer.get_bounds()
-        text = self.buffer.get_text(start_iter, end_iter, False)
+        text = self.buffer.get_text(start_iter, end_iter, True)
         if not re.search(r'^\s*\d+\.[ \t]', text, re.MULTILINE):
             return
 
@@ -281,7 +281,7 @@ class EditorListMixin:
                 line_end = line_start.copy()
                 if not line_end.ends_line():
                     line_end.forward_to_line_end()
-                line_text = self.buffer.get_text(line_start, line_end, False)
+                line_text = self.buffer.get_text(line_start, line_end, True)
 
                 stripped = line_text.strip()
                 if stripped.startswith("```") or stripped.startswith("~~~"):

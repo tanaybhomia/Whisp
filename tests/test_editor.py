@@ -13,6 +13,21 @@ from gi.repository import GLib, Gtk
 from whisp.editor import NoteEditor
 from whisp.editor_helpers import editor_paste
 from whisp.editor_helpers.editor_paste import strip_markdown
+from whisp.editor_helpers.editor_lists import EditorListMixin
+
+
+class TestMarkdownCheckboxConversion(unittest.TestCase):
+    def test_conversion_preserves_hidden_text_and_line_breaks(self):
+        editor = EditorListMixin()
+        editor.buffer = Gtk.TextBuffer()
+        editor.buffer.set_text("**Title**\n- [ ] Task\n- [x] Done")
+        hidden = editor.buffer.create_tag(None, invisible=True)
+        editor.buffer.apply_tag(hidden, editor.buffer.get_start_iter(), editor.buffer.get_iter_at_offset(2))
+
+        editor.convert_markdown_checkboxes()
+
+        self.assertEqual(editor.buffer.get_text(*editor.buffer.get_bounds(), True), "**Title**\n☐ Task\n☑ Done")
+
 
 class TestEditor(unittest.TestCase):
     @classmethod

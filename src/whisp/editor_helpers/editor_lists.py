@@ -17,7 +17,7 @@ class EditorListMixin:
         
         start_iter = self.buffer.get_start_iter()
         end_iter = self.buffer.get_end_iter()
-        text = self.buffer.get_text(start_iter, end_iter, False)
+        text = self.buffer.get_text(start_iter, end_iter, True)
         
         m_empty = list(re.finditer(r"^(\s*)([-*+])\s*\[\s*\](\s?)", text, re.MULTILINE))
         m_checked = list(re.finditer(r"^(\s*)([-*+])\s*\[[xX]\](\s?)", text, re.MULTILINE))

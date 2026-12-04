@@ -161,6 +161,18 @@ class MarkdownHighlighter:
             wysiwyg = self.editor.is_wysiwyg_enabled()
         else:
             wysiwyg = config.get("wysiwyg_mode", False)
+
+        self.divider_offsets = []
+        if wysiwyg:
+            for m in re.finditer(r'^---[ \t]*$', text, re.MULTILINE):
+                start_offset, end_offset = m.span()
+                if not (start_offset <= cursor_offset <= end_offset):
+                    start_iter = self.buffer.get_iter_at_offset(start_offset)
+                    end_iter = self.buffer.get_iter_at_offset(end_offset)
+                    self.buffer.apply_tag(self.tag_invisible, start_iter, end_iter)
+                    self.divider_offsets.append(start_offset)
+        if self.editor and hasattr(self.editor, 'divider_layer'):
+            self.editor.divider_layer.queue_draw()
         
         # Apply headings (e.g. # Heading)
         for m in re.finditer(r'^(#{1,6}\s+)(.*)$', text, re.MULTILINE):

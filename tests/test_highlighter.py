@@ -2,6 +2,11 @@ import unittest
 import re
 
 class TestHighlighter(unittest.TestCase):
+    def test_divider_spans(self):
+        text = "---\ntext ---\n----\n---  \n--\n"
+        matches = re.finditer(r'^---[ \t]*$', text, re.MULTILINE)
+        self.assertEqual([match.group() for match in matches], ["---", "---  "])
+
     def test_asterisk_bullet_lists_not_italic(self):
         text = "* item one\n* item two\n* item three"
         italic_pattern = r"(?<!\\)(?<!\*)(\*)([^\s\*\n]|(?:[^\s\*\n](?:[^\*\n\\]|\\.)*?[^\s\*\n]))(?<!\\)(\*)(?!\*)"

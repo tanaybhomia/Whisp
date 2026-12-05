@@ -1281,16 +1281,16 @@ class WhispWindow(Adw.ApplicationWindow):
         .whisp-find-card {{
             background-color: @popover_bg_color;
             color: @popover_fg_color;
-            border-radius: 14px;
+            border-radius: 16px;
             border: 1px solid alpha(currentColor, 0.12);
             box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16), 0 1px 3px rgba(0, 0, 0, 0.10);
             padding: 8px;
         }}
         .whisp-find-field {{
             background-color: alpha(currentColor, 0.07);
-            border-radius: 9px;
+            border-radius: 8px;
             border: 1px solid transparent;
-            min-height: 34px;
+            min-height: 32px;
             padding: 0 4px 0 0;
             box-shadow: none;
         }}
@@ -1303,7 +1303,10 @@ class WhispWindow(Adw.ApplicationWindow):
             border: none;
             box-shadow: none;
             min-width: 80px;
-            min-height: 32px;
+            min-height: 0;
+            padding-top: 0;
+            padding-bottom: 0;
+            margin: 0;
         }}
         .whisp-find-entry:focus-within,
         .whisp-find-entry:focus {{
@@ -1318,6 +1321,11 @@ class WhispWindow(Adw.ApplicationWindow):
             min-width: 26px;
             min-height: 26px;
             padding: 2px;
+        }}
+        .whisp-find-nav-btn {{
+            min-width: 28px;
+            min-height: 28px;
+            padding: 0;
         }}
         .whisp-find-close-btn {{
             min-width: 24px;

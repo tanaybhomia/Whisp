@@ -53,6 +53,14 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
         self.textview.add_css_class(f"paper-{config.get('paper_theme', 'blank')}")
         self.scrolled.set_child(self.textview)
 
+        self.divider_layer = Gtk.DrawingArea()
+        self.divider_layer.set_can_target(False)
+        self.divider_layer.set_draw_func(self.draw_dividers)
+        self.add_overlay(self.divider_layer)
+        self.scrolled.get_vadjustment().connect(
+            "value-changed", lambda adjustment: self.divider_layer.queue_draw()
+        )
+
         self.buffer = self.textview.get_buffer()
         self.highlighter = MarkdownHighlighter(self.buffer, editor=self)
 
@@ -317,6 +325,21 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
             self.on_title_changed(self)
             
         self.check_autocomplete()
+
+    def draw_dividers(self, area, cr, width, height):
+        if not hasattr(self, 'highlighter'):
+            return
+        visible = self.textview.get_visible_rect()
+        cr.set_source_rgba(0.5, 0.5, 0.5, 0.6)
+        cr.set_line_width(1)
+        for offset in getattr(self.highlighter, 'divider_offsets', []):
+            line_iter = self.buffer.get_iter_at_offset(offset)
+            y, line_height = self.textview.get_line_yrange(line_iter)
+            y = y - visible.y + line_height / 2
+            if 0 <= y <= height:
+                cr.move_to(self.textview.get_left_margin(), y)
+                cr.line_to(width - self.textview.get_right_margin(), y)
+                cr.stroke()
 
     def is_wysiwyg_enabled(self):
         scope = config.get("wysiwyg_scope", "global")

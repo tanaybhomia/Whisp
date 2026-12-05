@@ -455,6 +455,16 @@ class TestEditor(unittest.TestCase):
         text = editor.buffer.get_text(editor.buffer.get_start_iter(), editor.buffer.get_end_iter(), False)
         self.assertEqual(text, "1. First\n\n2. Second\n\n\n1. Third")
 
+    def test_auto_renumber_restarts_after_divider(self):
+        editor = NoteEditor()
+        editor.buffer.set_text("1. First\n2. Second\n---\n1. New list")
+        editor.is_wysiwyg_enabled = lambda: True
+        editor.buffer.place_cursor(editor.buffer.get_end_iter())
+        editor.highlighter.highlight()
+        editor.auto_renumber_ordered_lists()
+        text = editor.buffer.get_text(editor.buffer.get_start_iter(), editor.buffer.get_end_iter(), True)
+        self.assertEqual(text, "1. First\n2. Second\n---\n1. New list")
+
     def test_auto_renumber_undo(self):
         editor = NoteEditor()
         editor.buffer.set_text("1. First\n2. Second\n3. Third")

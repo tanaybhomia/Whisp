@@ -184,17 +184,25 @@ class TestFindBar(unittest.TestCase):
         self.assertIs(self.find_bar.replace_actions_box.get_parent(), self.find_bar.replace_row)
         self.assertFalse(self.find_bar.narrow_actions_row.get_visible())
 
+        # Close button uses dialog-style circular styling (not flat); Replace buttons use default styling
+        self.assertTrue(self.find_bar.close_btn.has_css_class("circular"))
+        self.assertFalse(self.find_bar.close_btn.has_css_class("flat"))
+        self.assertIn(self.find_bar.replace_all_btn, self.find_bar._actions_size_group.get_widgets())
+        self.assertNotIn(self.find_bar.replace_actions_box, self.find_bar._actions_size_group.get_widgets())
+
         # Compact/narrow mode wraps Replace & Replace All onto row 3
         self.find_bar.set_compact_mode(True)
         self.assertIs(self.find_bar.replace_actions_box.get_parent(), self.find_bar.narrow_actions_row)
         self.assertTrue(self.find_bar.narrow_actions_row.get_visible())
         self.assertTrue(self.find_bar.replace_actions_box.get_homogeneous())
+        self.assertNotIn(self.find_bar.replace_all_btn, self.find_bar._actions_size_group.get_widgets())
 
         # Switching back to wide mode restores aligned inline layout
         self.find_bar.set_compact_mode(False)
         self.assertIs(self.find_bar.replace_actions_box.get_parent(), self.find_bar.replace_row)
         self.assertFalse(self.find_bar.narrow_actions_row.get_visible())
         self.assertFalse(self.find_bar.replace_actions_box.get_homogeneous())
+        self.assertIn(self.find_bar.replace_all_btn, self.find_bar._actions_size_group.get_widgets())
 
 
 if __name__ == "__main__":

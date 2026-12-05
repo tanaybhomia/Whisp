@@ -1319,15 +1319,17 @@ class WhispWindow(Adw.ApplicationWindow):
             min-height: 26px;
             padding: 2px;
         }}
-        .whisp-find-btn {{
-            min-width: 30px;
-            min-height: 30px;
-            padding: 4px;
+        .whisp-find-close-btn {{
+            min-width: 24px;
+            min-height: 24px;
+            padding: 0;
+            background-color: alpha(currentColor, 0.10);
         }}
-        .whisp-replace-btn {{
-            min-height: 34px;
-            padding: 4px 12px;
-            border-radius: 9px;
+        .whisp-find-close-btn:hover {{
+            background-color: alpha(currentColor, 0.15);
+        }}
+        .whisp-find-close-btn:active {{
+            background-color: alpha(currentColor, 0.22);
         }}
         .whisp-find-count {{
             padding: 0 4px;

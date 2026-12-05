@@ -346,9 +346,10 @@ class WhispWindow(Adw.ApplicationWindow):
         self.view_stack.add_overlay(self.carousel)
         self.toolbar_view.set_content(self.view_stack)
 
-        # Bottom In-Note Find Bar (gedit-style)
+        # Floating In-Note Find & Replace Overlay (adaptive 2-row wide / 3-row narrow card)
         self.find_bar = FindBar(self)
-        self.toolbar_view.add_bottom_bar(self.find_bar)
+        self.find_bar.set_compact_mode(self.is_compact_mode)
+        self.view_stack.add_overlay(self.find_bar)
 
         win_key_ctrl = Gtk.EventControllerKey.new()
         win_key_ctrl.connect("key-pressed", self.on_window_key_pressed)
@@ -715,6 +716,8 @@ class WhispWindow(Adw.ApplicationWindow):
 
     def on_compact_mode_changed(self, compact: bool):
         self.is_compact_mode = compact
+        if hasattr(self, "find_bar"):
+            self.find_bar.set_compact_mode(compact)
         for i in range(self.carousel.get_n_pages()):
             editor = cast(NoteEditor, self.carousel.get_nth_page(i))
             if editor and hasattr(editor, "set_compact_margins"):
@@ -1272,21 +1275,69 @@ class WhispWindow(Adw.ApplicationWindow):
             color: alpha(@window_fg_color, 0.72);
         }}
         .whisp-find-bar {{
-            background-color: @headerbar_bg_color;
-            border-top: 1px solid @borders;
-            padding: 6px 8px;
+            background: transparent;
+            padding: 0 12px 12px 12px;
+        }}
+        .whisp-find-card {{
+            background-color: @popover_bg_color;
+            color: @popover_fg_color;
+            border-radius: 16px;
+            border: 1px solid alpha(currentColor, 0.12);
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16), 0 1px 3px rgba(0, 0, 0, 0.10);
+            padding: 8px;
+        }}
+        .whisp-find-field {{
+            background-color: alpha(currentColor, 0.07);
+            border-radius: 8px;
+            border: 1px solid transparent;
+            min-height: 32px;
+            padding: 0 4px 0 0;
+            box-shadow: none;
+        }}
+        .whisp-find-field:focus-within {{
+            border-color: alpha(@accent_color, 0.55);
+            background-color: alpha(currentColor, 0.09);
         }}
         .whisp-find-entry {{
+            background: transparent;
+            border: none;
+            box-shadow: none;
+            min-width: 80px;
+            min-height: 0;
+            padding-top: 0;
+            padding-bottom: 0;
+            margin: 0;
+        }}
+        .whisp-find-entry:focus-within,
+        .whisp-find-entry:focus {{
+            outline: none;
+            box-shadow: none;
+        }}
+        .whisp-replace-entry {{
+            padding: 0 8px;
             min-width: 80px;
         }}
-        .whisp-find-btn {{
+        .whisp-find-inline-btn {{
+            min-width: 26px;
+            min-height: 26px;
+            padding: 2px;
+        }}
+        .whisp-find-nav-btn {{
             min-width: 28px;
             min-height: 28px;
-            padding: 4px;
+            padding: 0;
         }}
-        .whisp-replace-btn {{
-            min-height: 28px;
-            padding: 4px 10px;
+        .whisp-find-close-btn {{
+            min-width: 24px;
+            min-height: 24px;
+            padding: 0;
+            background-color: alpha(currentColor, 0.10);
+        }}
+        .whisp-find-close-btn:hover {{
+            background-color: alpha(currentColor, 0.15);
+        }}
+        .whisp-find-close-btn:active {{
+            background-color: alpha(currentColor, 0.22);
         }}
         .whisp-find-count {{
             padding: 0 4px;

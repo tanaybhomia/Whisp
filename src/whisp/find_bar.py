@@ -12,7 +12,7 @@ _ = gettext.gettext
 
 
 class FindBar(Gtk.Revealer):
-    """Bottom in-note find bar styled after GNOME Text Editor / gedit."""
+    """Floating adaptive in-note find and replace toolbar inspired by GNOME Text Editor mockups."""
 
     def __init__(self, parent_window: "WhispWindow"):
         super().__init__()
@@ -21,6 +21,8 @@ class FindBar(Gtk.Revealer):
         self.set_transition_duration(200)
         self.set_reveal_child(False)
         self.set_visible(False)
+        self.set_valign(Gtk.Align.END)
+        self.set_halign(Gtk.Align.FILL)
         self.connect("notify::child-revealed", self._on_child_revealed_changed)
 
         self.matches: list[tuple[int, int]] = []
@@ -28,21 +30,32 @@ class FindBar(Gtk.Revealer):
         self._bound_editor: "NoteEditor | None" = None
         self._buffer_changed_id: int = 0
         self._refresh_timeout_id: int = 0
+        self._is_compact: bool = False
+        self._replace_mode: bool = False
+        self._syncing_mode: bool = False
 
-        container = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
-        container.add_css_class("whisp-find-bar")
+        outer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        outer.add_css_class("whisp-find-bar")
+        outer.set_halign(Gtk.Align.FILL)
 
         clamp = Adw.Clamp()
-        clamp.set_maximum_size(460)
-        clamp.set_tightening_threshold(300)
+        clamp.set_maximum_size(540)
+        clamp.set_tightening_threshold(340)
         clamp.set_hexpand(True)
 
-        rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        rows.set_hexpand(True)
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        card.add_css_class("whisp-find-card")
+        card.set_hexpand(True)
 
-        controls = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
+        # Row 1: Unified Search pill (entry + count + options button) + [Prev][Next][Close]
+        controls = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         controls.set_valign(Gtk.Align.CENTER)
         controls.set_hexpand(True)
+
+        search_field = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
+        search_field.add_css_class("whisp-find-field")
+        search_field.set_hexpand(True)
+        search_field.set_valign(Gtk.Align.CENTER)
 
         self.search_entry = Gtk.SearchEntry()
         self.search_entry.set_placeholder_text(_("Search"))
@@ -57,37 +70,36 @@ class FindBar(Gtk.Revealer):
         entry_key_ctrl.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
         entry_key_ctrl.connect("key-pressed", self.on_entry_key_pressed)
         self.search_entry.add_controller(entry_key_ctrl)
-        controls.append(self.search_entry)
+        search_field.append(self.search_entry)
 
         self.match_label = Gtk.Label()
         self.match_label.add_css_class("caption")
         self.match_label.add_css_class("dim-label")
         self.match_label.add_css_class("whisp-find-count")
         self.match_label.set_visible(False)
-        controls.append(self.match_label)
+        search_field.append(self.match_label)
 
-        self.prev_btn = Gtk.Button.new_from_icon_name("go-up-symbolic")
-        self.prev_btn.add_css_class("flat")
-        self.prev_btn.add_css_class("whisp-find-btn")
-        self.prev_btn.set_sensitive(False)
-        self.prev_btn.set_tooltip_text(_("Previous Match (Shift+Enter)"))
-        self.prev_btn.connect("clicked", lambda b: self.find_prev())
-        controls.append(self.prev_btn)
-
-        self.next_btn = Gtk.Button.new_from_icon_name("go-down-symbolic")
-        self.next_btn.add_css_class("flat")
-        self.next_btn.add_css_class("whisp-find-btn")
-        self.next_btn.set_sensitive(False)
-        self.next_btn.set_tooltip_text(_("Next Match (Enter)"))
-        self.next_btn.connect("clicked", lambda b: self.find_next())
-        controls.append(self.next_btn)
-
-        # Options popover matching gedit: Regular Expressions, Case Sensitive, Match Whole Word Only
+        # Options popover: Search/Replace mode + Regular Expressions, Case Sensitive, Whole Word
         options_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         options_box.set_margin_top(6)
         options_box.set_margin_bottom(6)
         options_box.set_margin_start(6)
         options_box.set_margin_end(6)
+
+        self.mode_search_radio = Gtk.CheckButton.new_with_label(_("Search"))
+        self.mode_search_radio.set_active(True)
+        self.mode_search_radio.connect("toggled", self._on_mode_radio_toggled, False)
+        options_box.append(self.mode_search_radio)
+
+        self.mode_replace_radio = Gtk.CheckButton.new_with_label(_("Replace"))
+        self.mode_replace_radio.set_group(self.mode_search_radio)
+        self.mode_replace_radio.connect("toggled", self._on_mode_radio_toggled, True)
+        options_box.append(self.mode_replace_radio)
+
+        options_sep = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
+        options_sep.set_margin_top(2)
+        options_sep.set_margin_bottom(2)
+        options_box.append(options_sep)
 
         self.regex_check = Gtk.CheckButton.new_with_mnemonic(_("Re_gular Expressions"))
         self.regex_check.connect("toggled", self.on_option_toggled)
@@ -108,31 +120,64 @@ class FindBar(Gtk.Revealer):
         self.options_btn = Gtk.MenuButton()
         self.options_btn.set_icon_name("emblem-system-symbolic")
         self.options_btn.add_css_class("flat")
-        self.options_btn.add_css_class("whisp-find-btn")
+        self.options_btn.add_css_class("circular")
+        self.options_btn.add_css_class("whisp-find-inline-btn")
         self.options_btn.set_direction(Gtk.ArrowType.UP)
         self.options_btn.set_popover(self.options_popover)
         self.options_btn.set_tooltip_text(_("Search Options"))
-        controls.append(self.options_btn)
+        search_field.append(self.options_btn)
+
+        controls.append(search_field)
+
+        self.search_actions_box = Gtk.CenterBox()
+        self.search_actions_box.set_valign(Gtk.Align.CENTER)
+        self.search_actions_box.set_halign(Gtk.Align.END)
+        self.search_actions_box.set_hexpand(False)
+
+        self.prev_btn = Gtk.Button.new_from_icon_name("go-up-symbolic")
+        self.prev_btn.add_css_class("flat")
+        self.prev_btn.add_css_class("circular")
+        self.prev_btn.add_css_class("whisp-find-nav-btn")
+        self.prev_btn.set_valign(Gtk.Align.CENTER)
+        self.prev_btn.set_sensitive(False)
+        self.prev_btn.set_tooltip_text(_("Previous Match (Shift+Enter)"))
+        self.prev_btn.connect("clicked", lambda b: self.find_prev())
+
+        self.next_btn = Gtk.Button.new_from_icon_name("go-down-symbolic")
+        self.next_btn.add_css_class("flat")
+        self.next_btn.add_css_class("circular")
+        self.next_btn.add_css_class("whisp-find-nav-btn")
+        self.next_btn.set_valign(Gtk.Align.CENTER)
+        self.next_btn.set_sensitive(False)
+        self.next_btn.set_tooltip_text(_("Next Match (Enter)"))
+        self.next_btn.connect("clicked", lambda b: self.find_next())
 
         self.close_btn = Gtk.Button.new_from_icon_name("window-close-symbolic")
-        self.close_btn.add_css_class("flat")
-        self.close_btn.add_css_class("whisp-find-btn")
+        self.close_btn.add_css_class("circular")
+        self.close_btn.add_css_class("whisp-find-close-btn")
+        self.close_btn.set_valign(Gtk.Align.CENTER)
         self.close_btn.set_tooltip_text(_("Close Search (Esc)"))
         self.close_btn.connect("clicked", lambda b: self.close_find())
-        controls.append(self.close_btn)
 
-        rows.append(controls)
+        self.search_actions_box.set_start_widget(self.prev_btn)
+        self.search_actions_box.set_center_widget(self.next_btn)
+        self.search_actions_box.set_end_widget(self.close_btn)
 
-        # Optional secondary row for Find and Replace (Ctrl+H)
-        self.replace_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+        controls.append(self.search_actions_box)
+        card.append(controls)
+
+        # Row 2: Replace entry (+ Replace / Replace All inline on wide screens)
+        self.replace_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         self.replace_row.set_valign(Gtk.Align.CENTER)
         self.replace_row.set_hexpand(True)
         self.replace_row.set_visible(False)
 
         self.replace_entry = Gtk.Entry()
-        self.replace_entry.set_placeholder_text(_("Replace with"))
+        self.replace_entry.set_placeholder_text(_("Replace"))
+        self.replace_entry.set_icon_from_icon_name(Gtk.EntryIconPosition.PRIMARY, "edit-find-replace-symbolic")
         self.replace_entry.set_hexpand(True)
-        self.replace_entry.add_css_class("whisp-find-entry")
+        self.replace_entry.add_css_class("whisp-find-field")
+        self.replace_entry.add_css_class("whisp-replace-entry")
         self.replace_entry.connect("activate", lambda e: self.replace_current())
         self.replace_entry.connect("changed", self._on_replace_changed)
 
@@ -142,25 +187,86 @@ class FindBar(Gtk.Revealer):
         self.replace_entry.add_controller(replace_key_ctrl)
         self.replace_row.append(self.replace_entry)
 
+        self.replace_actions_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self.replace_actions_box.set_valign(Gtk.Align.CENTER)
+
         self.replace_btn = Gtk.Button(label=_("Replace"))
-        self.replace_btn.add_css_class("whisp-replace-btn")
+        self.replace_btn.set_valign(Gtk.Align.CENTER)
         self.replace_btn.set_sensitive(False)
         self.replace_btn.set_tooltip_text(_("Replace Current Match (Enter)"))
         self.replace_btn.connect("clicked", lambda b: self.replace_current())
-        self.replace_row.append(self.replace_btn)
+        self.replace_actions_box.append(self.replace_btn)
 
-        self.replace_all_btn = Gtk.Button(label=_("All"))
-        self.replace_all_btn.add_css_class("whisp-replace-btn")
+        self.replace_all_btn = Gtk.Button(label=_("Replace All"))
+        self.replace_all_btn.set_valign(Gtk.Align.CENTER)
         self.replace_all_btn.set_sensitive(False)
         self.replace_all_btn.set_tooltip_text(_("Replace All Matches"))
         self.replace_all_btn.connect("clicked", lambda b: self.replace_all())
-        self.replace_row.append(self.replace_all_btn)
+        self.replace_actions_box.append(self.replace_all_btn)
 
-        rows.append(self.replace_row)
+        # Wide default: match Replace All width to [Prev][Next][Close] above so left edges align
+        self._actions_size_group = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
+        self._actions_size_group.add_widget(self.search_actions_box)
+        self._actions_size_group.add_widget(self.replace_all_btn)
+        self.replace_row.append(self.replace_actions_box)
 
-        clamp.set_child(rows)
-        container.append(clamp)
-        self.set_child(container)
+        card.append(self.replace_row)
+
+        # Row 3 (narrow screens only): container for full-width Replace / Replace All buttons
+        self.narrow_actions_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        self.narrow_actions_row.set_hexpand(True)
+        self.narrow_actions_row.set_visible(False)
+        card.append(self.narrow_actions_row)
+
+        clamp.set_child(card)
+        outer.append(clamp)
+        self.set_child(outer)
+
+    def _on_mode_radio_toggled(self, btn: Gtk.CheckButton, enable_replace: bool) -> None:
+        if self._syncing_mode or not btn.get_active():
+            return
+        self._set_replace_mode(enable_replace)
+        if enable_replace and self.get_reveal_child():
+            self.replace_entry.grab_focus()
+
+    def _set_replace_mode(self, replace: bool) -> None:
+        self._replace_mode = replace
+        self._syncing_mode = True
+        try:
+            self.mode_replace_radio.set_active(replace)
+            self.mode_search_radio.set_active(not replace)
+        finally:
+            self._syncing_mode = False
+        self.replace_row.set_visible(replace)
+        self.narrow_actions_row.set_visible(replace and self._is_compact)
+
+    def set_compact_mode(self, compact: bool) -> None:
+        """Switch between wide 2-row aligned toolbar and narrow 3-row mobile layout."""
+        compact = bool(compact)
+        if compact == self._is_compact:
+            return
+        self._is_compact = compact
+
+        parent = self.replace_actions_box.get_parent()
+        if parent is not None:
+            parent.remove(self.replace_actions_box)
+
+        if compact:
+            self._actions_size_group.remove_widget(self.replace_all_btn)
+            self.replace_actions_box.set_homogeneous(True)
+            self.replace_actions_box.set_hexpand(True)
+            self.replace_btn.set_hexpand(True)
+            self.replace_all_btn.set_hexpand(True)
+            self.narrow_actions_row.append(self.replace_actions_box)
+            self.narrow_actions_row.set_visible(self._replace_mode)
+        else:
+            self.narrow_actions_row.set_visible(False)
+            self.replace_actions_box.set_homogeneous(False)
+            self.replace_actions_box.set_hexpand(False)
+            self.replace_btn.set_hexpand(False)
+            self.replace_all_btn.set_hexpand(False)
+            self.replace_row.append(self.replace_actions_box)
+            self._actions_size_group.add_widget(self.replace_all_btn)
 
     def _on_child_revealed_changed(self, *_: Any) -> None:
         if not self.get_reveal_child() and not self.get_child_revealed():
@@ -221,7 +327,7 @@ class FindBar(Gtk.Revealer):
                 if sel_text and "\n" not in sel_text and len(sel_text) <= 200:
                     self.search_entry.set_text(sel_text)
 
-        self.replace_row.set_visible(replace)
+        self._set_replace_mode(replace)
         self.set_visible(True)
         self.set_reveal_child(True)
         self._bind_editor(editor)

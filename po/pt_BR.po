@@ -3,14 +3,15 @@
 # This file is distributed under the same license as the whisp package.
 # Vanessa Miranda <mvsmirs@gmail.com>, 2026.
 # Juliano de Souza Camargo <julianosc@pm.me>, 2026.
+# Álvaro Burns <(null)>, 2026.
 #
 msgid ""
 msgstr ""
 "Project-Id-Version: whisp main\n"
 "Report-Msgid-Bugs-To: https://github.com/tanaybhomia/Whisp/issues\n"
-"POT-Creation-Date: 2026-11-30 03:37+0000\n"
-"PO-Revision-Date: 2026-11-30 09:21-0300\n"
-"Last-Translator: Juliano de Souza Camargo <julianosc@pm.me>\n"
+"POT-Creation-Date: 2026-12-02 13:47+0000\n"
+"PO-Revision-Date: 2026-12-01 19:33-0300\n"
+"Last-Translator: Álvaro Burns <\n"
 "Language-Team: Brazilian Portuguese <https://br.gnome.org/traducao/>\n"
 "Language: pt_BR\n"
 "MIME-Version: 1.0\n"
@@ -65,120 +66,143 @@ msgstr "Traduzir"
 msgid "Donate"
 msgstr "Doar"
 
-#: src/whisp/dialogs/export.py:19 src/whisp/dialogs/preferences.py:334
-#: src/whisp/window.py:285
+#: src/whisp/dialogs/export.py:147 src/whisp/dialogs/preferences.py:337
+#: src/whisp/window.py:267
 msgid "Export Note"
 msgstr "Exportar nota"
 
-#: src/whisp/dialogs/export.py:38
+#: src/whisp/dialogs/export.py:157
 msgid "Markdown File"
 msgstr "Arquivo Markdown"
 
-#: src/whisp/dialogs/export.py:57
+#: src/whisp/dialogs/export.py:175
 msgid "Note exported successfully"
 msgstr "Nota exportada com sucesso"
 
+#: src/whisp/dialogs/export.py:194
+msgid "No notes to export"
+msgstr "Não há notas para exportar"
+
+#: src/whisp/dialogs/export.py:198 src/whisp/dialogs/preferences.py:411
+msgid "Export All Notes"
+msgstr "Exportar todas as notas"
+
+#: src/whisp/dialogs/export.py:203
+msgid "ZIP Archive"
+msgstr "Arquivo ZIP"
+
+#: src/whisp/dialogs/export.py:222
+#, python-brace-format
+msgid "Exported {count} note"
+msgid_plural "Exported {count} notes"
+msgstr[0] "{count} nota exportada"
+msgstr[1] "{count} notas exportadas"
+
+#: src/whisp/dialogs/export.py:230 src/whisp/dialogs/export.py:233
+msgid "Failed to export notes"
+msgstr "Falha ao exportar notas"
+
 #. --- Appearance Page ---
-#: src/whisp/dialogs/preferences.py:52
+#: src/whisp/dialogs/preferences.py:53
 msgid "Appearance"
 msgstr "Aparência"
 
 #. Appearance Group
-#: src/whisp/dialogs/preferences.py:55
+#: src/whisp/dialogs/preferences.py:56
 msgid "Text"
 msgstr "Texto"
 
-#: src/whisp/dialogs/preferences.py:56
+#: src/whisp/dialogs/preferences.py:57
 msgid "Editor Font"
 msgstr "Fonte do editor"
 
-#: src/whisp/dialogs/preferences.py:74
+#: src/whisp/dialogs/preferences.py:75
 msgid "System Default"
 msgstr "Padrão do sistema"
 
 #. Theme Snippets Group
-#: src/whisp/dialogs/preferences.py:94
+#: src/whisp/dialogs/preferences.py:95
 msgid "Paper Theme"
 msgstr "Tema de papel"
 
 #. Line Spacing
-#: src/whisp/dialogs/preferences.py:124
+#: src/whisp/dialogs/preferences.py:125
 msgid "Line Spacing"
 msgstr "Espaçamento de linha"
 
 #. --- Behavior Page ---
-#: src/whisp/dialogs/preferences.py:144
+#: src/whisp/dialogs/preferences.py:145
 msgid "Behavior"
 msgstr "Comportamento"
 
 #. Behavior Group
-#: src/whisp/dialogs/preferences.py:147
+#: src/whisp/dialogs/preferences.py:148
 msgid "Workflow"
 msgstr "Fluxo de trabalho"
 
-#: src/whisp/dialogs/preferences.py:150
+#: src/whisp/dialogs/preferences.py:151
 msgid "WYSIWYG Scope"
 msgstr "Escopo de WYSIWYG"
 
-#: src/whisp/dialogs/preferences.py:151
+#: src/whisp/dialogs/preferences.py:152
 msgid "Apply Live Formatting globally to all notes, or remember it per note."
 msgstr ""
 "Aplicar formatação em Tempo Real globalmente a todas as notas, ou "
 "individualmente por nota."
 
-#: src/whisp/dialogs/preferences.py:153
+#: src/whisp/dialogs/preferences.py:154
 msgid "Global"
 msgstr "Global"
 
-#: src/whisp/dialogs/preferences.py:153
+#: src/whisp/dialogs/preferences.py:154
 msgid "Per Note"
 msgstr "Por nota"
 
-#: src/whisp/dialogs/preferences.py:165
+#: src/whisp/dialogs/preferences.py:166
 msgid "Startup Behavior"
 msgstr "Comportamento de inicialização"
 
-#: src/whisp/dialogs/preferences.py:166
+#: src/whisp/dialogs/preferences.py:167
 msgid "Restore last active note"
 msgstr "Restaurar última nota ativa"
 
-#: src/whisp/dialogs/preferences.py:166
+#: src/whisp/dialogs/preferences.py:167
 msgid "Start with empty note"
 msgstr "Iniciar com nota vazia"
 
-#: src/whisp/dialogs/preferences.py:179
+#: src/whisp/dialogs/preferences.py:180
 msgid "Auto-Archive Inactive Notes"
 msgstr "Arquivar notas inativas automaticamente"
 
-#: src/whisp/dialogs/preferences.py:180
+#: src/whisp/dialogs/preferences.py:181
 msgid ""
 "Notes are not deleted. They are simply hidden from the app to reduce "
-"clutter, but remain fully searchable via Ctrl+F."
+"clutter, but remain fully searchable via Ctrl+O."
 msgstr ""
-"As notas não são excluídas. Elas são simplesmente ocultadas do aplicativo "
-"para reduzir a desordem, mas permanecem totalmente pesquisáveis via Ctrl+F."
+"As notas não são excluídas. Elas são apenas ocultadas do aplicativo "
+"para reduzir a desordem, mas permanecem totalmente pesquisáveis via Ctrl+O."
 
-#: src/whisp/dialogs/preferences.py:182
+#: src/whisp/dialogs/preferences.py:183
 msgid "Never"
 msgstr "Nunca"
 
-#: src/whisp/dialogs/preferences.py:182
+#: src/whisp/dialogs/preferences.py:183
 msgid "1 Week"
 msgstr "1 semana"
 
-#: src/whisp/dialogs/preferences.py:182
+#: src/whisp/dialogs/preferences.py:183
 msgid "1 Month"
 msgstr "1 mês"
 
-#: src/whisp/dialogs/preferences.py:182
+#: src/whisp/dialogs/preferences.py:183
 msgid "1 Year"
 msgstr "1 ano"
 
-#: src/whisp/dialogs/preferences.py:201
+#: src/whisp/dialogs/preferences.py:202
 msgid "Max Carousel Size"
 msgstr "Tamanho máximo do carrossel"
 
-#: src/whisp/dialogs/preferences.py:202
+#: src/whisp/dialogs/preferences.py:203
 msgid ""
 "Limit the number of notes loaded into the swipable carousel. Older notes "
 "remain fully searchable."
@@ -186,213 +210,237 @@ msgstr ""
 "Limita o número de notas carregadas no carrossel deslizável. Notas mais "
 "antigas permanecem totalmente pesquisáveis."
 
-#: src/whisp/dialogs/preferences.py:204
+#: src/whisp/dialogs/preferences.py:205
 msgid "10 Notes"
 msgstr "10 notas"
 
-#: src/whisp/dialogs/preferences.py:204
+#: src/whisp/dialogs/preferences.py:205
 msgid "25 Notes"
 msgstr "25 notas"
 
-#: src/whisp/dialogs/preferences.py:204
+#: src/whisp/dialogs/preferences.py:205
 msgid "50 Notes"
 msgstr "50 notas"
 
-#: src/whisp/dialogs/preferences.py:204
+#: src/whisp/dialogs/preferences.py:205
 msgid "Unlimited"
 msgstr "Ilimitado"
 
-#: src/whisp/dialogs/preferences.py:223
+#: src/whisp/dialogs/preferences.py:224
 msgid "Confirm Before Deleting"
 msgstr "Confirmar antes de excluir"
 
-#: src/whisp/dialogs/preferences.py:224
+#: src/whisp/dialogs/preferences.py:225
 msgid "Ask for confirmation when deleting a note"
 msgstr "Pedir confirmação ao excluir uma nota"
 
-#: src/whisp/dialogs/preferences.py:235
+#: src/whisp/dialogs/preferences.py:236
 msgid "Show Command Confirmations"
 msgstr "Mostrar confirmações de comando"
 
-#: src/whisp/dialogs/preferences.py:236
+#: src/whisp/dialogs/preferences.py:237
 msgid ""
 "Display a small confirmation message when you use a text manipulation command"
 msgstr ""
 "Exibe uma pequena mensagem de confirmação ao usar um comando de manipulação "
 "de texto"
 
-#: src/whisp/dialogs/preferences.py:251
+#: src/whisp/dialogs/preferences.py:252
 msgid "Enable Slate Mode on Startup"
 msgstr "Habilitar modo Slate na inicialização"
 
-#: src/whisp/dialogs/preferences.py:252
+#: src/whisp/dialogs/preferences.py:253
 msgid "Always launch Whisp directly into Slate Mode"
 msgstr "Sempre iniciar Whisp diretamente em modo Slate"
 
 #. --- Running Group ---
-#: src/whisp/dialogs/preferences.py:269
+#: src/whisp/dialogs/preferences.py:270
 msgid "Running"
 msgstr "Execução"
 
-#: src/whisp/dialogs/preferences.py:272
+#: src/whisp/dialogs/preferences.py:273
 msgid "Keep Running in Background"
 msgstr "Manter execução em segundo plano"
 
-#: src/whisp/dialogs/preferences.py:273
+#: src/whisp/dialogs/preferences.py:274
 msgid "Hides the application when closed instead of terminating"
 msgstr "Oculta o aplicativo quando fechado em vez de encerrar"
 
-#: src/whisp/dialogs/preferences.py:284
+#: src/whisp/dialogs/preferences.py:285
 msgid "Run on Startup"
 msgstr "Executar na inicialização"
 
-#: src/whisp/dialogs/preferences.py:285
+#: src/whisp/dialogs/preferences.py:286
 msgid "Automatically launch the application when you log in"
 msgstr "Iniciar o aplicativo automaticamente ao iniciar a sessão"
 
-#: src/whisp/dialogs/preferences.py:296
+#: src/whisp/dialogs/preferences.py:297
 msgid "Start Hidden"
 msgstr "Iniciar oculto"
 
-#: src/whisp/dialogs/preferences.py:297
+#: src/whisp/dialogs/preferences.py:298
 msgid "Launch in the background without opening a window"
 msgstr "Iniciar em segundo plano sem abrir uma janela"
 
 #. --- Shortcuts Page ---
-#: src/whisp/dialogs/preferences.py:312
+#: src/whisp/dialogs/preferences.py:313
 msgid "Shortcuts"
 msgstr "Atalhos"
 
-#: src/whisp/dialogs/preferences.py:319
+#: src/whisp/dialogs/preferences.py:320
 msgid "Application"
 msgstr "Aplicativo"
 
-#: src/whisp/dialogs/preferences.py:320 src/whisp/overview.py:30
-#: src/whisp/overview.py:96
+#: src/whisp/dialogs/preferences.py:321 src/whisp/overview.py:92
 msgid "New Note"
 msgstr "Nova nota"
 
-#: src/whisp/dialogs/preferences.py:321
-msgid "Search Notes"
-msgstr "Pesquisar notas"
+#: src/whisp/dialogs/preferences.py:322 src/whisp/dialogs/whats_new.py:86
+msgid "Notes Overview"
+msgstr "Visão geral de notas"
 
-#: src/whisp/dialogs/preferences.py:322 src/whisp/window.py:290
+#: src/whisp/dialogs/preferences.py:323
+msgid "Find in Current Note"
+msgstr "Encontrar na nota atual"
+
+#: src/whisp/dialogs/preferences.py:324
+msgid "Find and Replace"
+msgstr "Localizar e substituir"
+
+#: src/whisp/dialogs/preferences.py:325 src/whisp/window.py:272
 msgid "Preferences"
 msgstr "Preferências"
 
-#: src/whisp/dialogs/preferences.py:323
+#: src/whisp/dialogs/preferences.py:326
 msgid "Show Shortcuts"
 msgstr "Mostrar atalhos"
 
-#: src/whisp/dialogs/preferences.py:324
+#: src/whisp/dialogs/preferences.py:327
 msgid "Toggle Slate Mode"
 msgstr "Alternar modo Slate"
 
-#: src/whisp/dialogs/preferences.py:325
+#: src/whisp/dialogs/preferences.py:328
 msgid "Quit Application"
 msgstr "Sair do aplicativo"
 
-#: src/whisp/dialogs/preferences.py:327
+#: src/whisp/dialogs/preferences.py:330
 msgid "Note Management"
 msgstr "Gerenciamento de notas"
 
-#: src/whisp/dialogs/preferences.py:328
+#: src/whisp/dialogs/preferences.py:331
 msgid "Toggle Checkbox"
 msgstr "Alternar a caixa de seleção"
 
-#: src/whisp/dialogs/preferences.py:329
+#: src/whisp/dialogs/preferences.py:332
 msgid "Delete Note"
 msgstr "Excluir nota"
 
-#: src/whisp/dialogs/preferences.py:330
+#: src/whisp/dialogs/preferences.py:333
 msgid "Undo Delete"
 msgstr "Desfazer exclusão"
 
-#: src/whisp/dialogs/preferences.py:331
+#: src/whisp/dialogs/preferences.py:334
 msgid "Pin Note"
 msgstr "Fixar nota"
 
-#: src/whisp/dialogs/preferences.py:332
+#: src/whisp/dialogs/preferences.py:335
 msgid "Move Note to Front"
 msgstr "Mover nota para o topo"
 
-#: src/whisp/dialogs/preferences.py:333
+#: src/whisp/dialogs/preferences.py:336
 msgid "Copy Note"
 msgstr "Copiar nota"
 
-#: src/whisp/dialogs/preferences.py:335
+#: src/whisp/dialogs/preferences.py:338
 msgid "Toggle WYSIWYG"
 msgstr "Alternar WYSIWYG"
 
-#: src/whisp/dialogs/preferences.py:337
+#: src/whisp/dialogs/preferences.py:340
 msgid "Navigation"
 msgstr "Navegação"
 
-#: src/whisp/dialogs/preferences.py:338
+#: src/whisp/dialogs/preferences.py:341
 msgid "Previous Note"
 msgstr "Nota anterior"
 
-#: src/whisp/dialogs/preferences.py:339
+#: src/whisp/dialogs/preferences.py:342
 msgid "Next Note"
 msgstr "Próxima nota"
 
-#: src/whisp/dialogs/preferences.py:340
+#: src/whisp/dialogs/preferences.py:343
 msgid "First Note"
 msgstr "Primeira nota"
 
-#: src/whisp/dialogs/preferences.py:341
+#: src/whisp/dialogs/preferences.py:344
 msgid "Last Note"
 msgstr "Última nota"
 
-#: src/whisp/dialogs/preferences.py:355
+#: src/whisp/dialogs/preferences.py:358
 msgid "Disabled"
 msgstr "Desabilitado"
 
-#: src/whisp/dialogs/preferences.py:366 src/whisp/dialogs/preferences.py:392
+#: src/whisp/dialogs/preferences.py:369 src/whisp/dialogs/preferences.py:395
 msgid "Reset to Default"
 msgstr "Restaurar para padrão"
 
 #. --- Storage Page ---
-#: src/whisp/dialogs/preferences.py:383
+#: src/whisp/dialogs/preferences.py:386
 msgid "Storage"
 msgstr "Armazenamento"
 
-#: src/whisp/dialogs/preferences.py:384
+#: src/whisp/dialogs/preferences.py:387
 msgid "Data Location"
 msgstr "Local dos dados"
 
-#: src/whisp/dialogs/preferences.py:386
+#: src/whisp/dialogs/preferences.py:389
 msgid "Notes Directory"
 msgstr "Diretório de notas"
 
-#: src/whisp/dialogs/preferences.py:396
+#: src/whisp/dialogs/preferences.py:399
 msgid "Change…"
 msgstr "Alterar…"
 
-#: src/whisp/dialogs/preferences.py:552
+#: src/whisp/dialogs/preferences.py:409
+msgid "Export"
+msgstr "Exportar"
+
+#: src/whisp/dialogs/preferences.py:412
+msgid ""
+"Save all current notes as a ZIP archive, with pinned notes in a separate "
+"folder"
+msgstr ""
+"Salvar todas as notas atuais como um arquivo ZIP, com notas fixadas em uma "
+"pasta separada"
+
+#: src/whisp/dialogs/preferences.py:414
+msgid "Export…"
+msgstr "Exportar…"
+
+#: src/whisp/dialogs/preferences.py:568
 msgid "Set Shortcut"
 msgstr "Definir atalho"
 
-#: src/whisp/dialogs/preferences.py:553
+#: src/whisp/dialogs/preferences.py:569
 #, python-brace-format
 msgid "Recording Shortcut for <b>{}</b>"
 msgstr "Gravando atalho para <b>{}</b>"
 
-#: src/whisp/dialogs/preferences.py:562
+#: src/whisp/dialogs/preferences.py:578
 msgid "<span foreground='gray' size='small'>press backspace to disable</span>"
 msgstr ""
 "<span foreground='gray' size='small'>pressione backspace para desabilitar</"
 "span>"
 
-#: src/whisp/dialogs/preferences.py:581 src/whisp/window.py:882
+#: src/whisp/dialogs/preferences.py:597 src/whisp/overview.py:1338
+#: src/whisp/window.py:883
 msgid "Cancel"
 msgstr "Cancelar"
 
-#: src/whisp/dialogs/preferences.py:619
+#: src/whisp/dialogs/preferences.py:635
 msgid "This shortcut is already in use"
 msgstr "Este atalho já está em uso"
 
-#: src/whisp/dialogs/preferences.py:642
+#: src/whisp/dialogs/preferences.py:658
 msgid "Select Notes Directory"
 msgstr "Selecionar diretório de notas"
 
@@ -405,15 +453,26 @@ msgstr "Lançado em {date}"
 msgid "Updates since your last visit"
 msgstr "Atualizações desde a última visita"
 
-#: src/whisp/dialogs/whats_new.py:102
+#: src/whisp/dialogs/whats_new.py:95
+msgid ""
+"Search all the notes with highlighted previews, Drag and Drop the notes or "
+"delete them. Trigger it with Ctrl+O."
+msgstr "Procure todas as notas com pré-visualizações realçadas, arraste e solte as notas "
+"ou as exclua. Use isto com Ctrl+O"
+
+#: src/whisp/dialogs/whats_new.py:103
+msgid "Try Notes Overview"
+msgstr "Teste a visão geral de notas"
+
+#: src/whisp/dialogs/whats_new.py:147
 msgid "New Features"
 msgstr "Novos recursos"
 
-#: src/whisp/dialogs/whats_new.py:134
+#: src/whisp/dialogs/whats_new.py:179
 msgid "Bug Fixes"
 msgstr "Correções de erros"
 
-#: src/whisp/dialogs/whats_new.py:170
+#: src/whisp/dialogs/whats_new.py:215
 msgid ""
 "<span size='small' foreground='gray'>Thanks for reading, and have a great "
 "day!</span>"
@@ -421,15 +480,15 @@ msgstr ""
 "<span size='small' foreground='gray'>Obrigado pela leitura, e tenha um ótimo "
 "dia!</span>"
 
-#: src/whisp/dialogs/whats_new.py:178
+#: src/whisp/dialogs/whats_new.py:223
 msgid "Full Release Notes ↗"
 msgstr "Notas de lançamento completas ↗"
 
-#: src/whisp/dialogs/whats_new.py:202
+#: src/whisp/dialogs/whats_new.py:247
 msgid "This release was made possible by users like you!"
 msgstr "Este lançamento foi possível graças a pessoas como você!"
 
-#: src/whisp/dialogs/whats_new.py:211
+#: src/whisp/dialogs/whats_new.py:256
 msgid ""
 "I love making Whisp, but I cannot do it alone. Help support further "
 "development by donating."
@@ -437,7 +496,7 @@ msgstr ""
 "Adoro desenvolver Whisp, mas não posso fazer isso sem ajuda. Apoie o "
 "desenvolvimento futuro fazendo uma doação."
 
-#: src/whisp/dialogs/whats_new.py:219
+#: src/whisp/dialogs/whats_new.py:264
 msgid "❤ Support Whisp"
 msgstr "Apoie o Whisp ❤"
 
@@ -801,51 +860,135 @@ msgstr "Nenhum texto localizado na imagem"
 msgid "Failed to extract text from image"
 msgstr "Falha ao extrair texto da imagem"
 
-#: src/whisp/overview.py:33
+#: src/whisp/find_bar.py:48
+msgid "Search"
+msgstr "Pesquisar"
+
+#: src/whisp/find_bar.py:73
+msgid "Previous Match (Shift+Enter)"
+msgstr "Correspondência anterior (Shift+Enter)"
+
+#: src/whisp/find_bar.py:81
+msgid "Next Match (Enter)"
+msgstr "Próxima correspondência (Enter)"
+
+#: src/whisp/find_bar.py:92
+msgid "Re_gular Expressions"
+msgstr "E_xpressões regulares"
+
+#: src/whisp/find_bar.py:96
+msgid "_Case Sensitive"
+msgstr "_Distinguir maiúsculas e minúsculas"
+
+#: src/whisp/find_bar.py:100
+msgid "Match Whole _Word Only"
+msgstr "Corresponde apenas _toda a palavra"
+
+#: src/whisp/find_bar.py:114
+msgid "Search Options"
+msgstr "Opções de pesquisa"
+
+#: src/whisp/find_bar.py:120
+msgid "Close Search (Esc)"
+msgstr "Fechar pesquisa (Esc)"
+
+#: src/whisp/find_bar.py:133
+msgid "Replace with"
+msgstr "Repor com"
+
+#: src/whisp/find_bar.py:145
+msgid "Replace"
+msgstr "Repor"
+
+#: src/whisp/find_bar.py:148
+msgid "Replace Current Match (Enter)"
+msgstr "Repor correspondência atual (Enter)"
+
+#: src/whisp/find_bar.py:152
+msgid "All"
+msgstr "Tudo"
+
+#: src/whisp/find_bar.py:155
+msgid "Replace All Matches"
+msgstr "Repor todas as correspondentes"
+
+#: src/whisp/find_bar.py:376
+msgid "No results"
+msgstr "Nenhum resultado"
+
+#: src/whisp/overview.py:95 src/whisp/overview.py:1333
 msgid "Untitled Note"
 msgstr "Nota sem título"
 
-#: src/whisp/overview.py:311
-msgid "No Notes Found"
-msgstr "Nenhuma nota localizada"
+#: src/whisp/overview.py:343
+msgid "1 Note"
+msgstr "1 nota"
 
-#: src/whisp/overview.py:312
-msgid "Try searching with different terms"
-msgstr "Tente pesquisar com termos diferentes"
+#: src/whisp/overview.py:343
+#, python-brace-format
+msgid "{count} Notes"
+msgstr "{count} notas"
 
-#: src/whisp/window.py:235
-msgid "Back to Notes (Esc)"
-msgstr "Voltar às notas (Esc)"
+#: src/whisp/overview.py:358
+msgid "New _Note"
+msgstr "Nova _nota"
 
-#: src/whisp/window.py:245
-msgid "Search Notes (Ctrl+F)"
-msgstr "Pesquisar notas (Ctrl+F)"
+#: src/whisp/overview.py:362
+msgid "Search notes"
+msgstr "Pesquisar notas"
 
-#: src/whisp/window.py:257
-msgid "Search notes..."
-msgstr "Pesquisar notas..."
+#: src/whisp/overview.py:599 src/whisp/overview.py:1101
+msgid "Default"
+msgstr "Padrão"
 
-#: src/whisp/window.py:289
+#: src/whisp/overview.py:1323 src/whisp/window.py:869
+msgid "Cannot delete the default empty note"
+msgstr "Não é possível excluir a nota vazia padrão"
+
+#: src/whisp/overview.py:1335 src/whisp/window.py:880
+msgid "Delete Note?"
+msgstr "Excluir nota?"
+
+#: src/whisp/overview.py:1336 src/whisp/window.py:881
+#, python-brace-format
+msgid ""
+"“{title}” will be moved to the trash. You can undo this with Ctrl+Shift+T."
+msgstr ""
+"“{title}” será movida para a lixeira. Pode ser desfeito com Ctrl+Shift+T."
+
+#: src/whisp/overview.py:1339 src/whisp/window.py:884
+msgid "Delete"
+msgstr "Excluir"
+
+#: src/whisp/text_search.py:104
+msgid "Match out of sync"
+msgstr "Correspondência fora do alcance"
+
+#: src/whisp/window.py:251
+msgid "Notes Overview (Ctrl+O)"
+msgstr "Visão geral de notas (Ctrl+O)"
+
+#: src/whisp/window.py:271
 msgid "Keyboard Shortcuts"
 msgstr "Atalhos de teclado"
 
-#: src/whisp/window.py:291
+#: src/whisp/window.py:273
 msgid "About Whisp"
 msgstr "Sobre o Whisp"
 
-#: src/whisp/window.py:295
+#: src/whisp/window.py:277
 msgid "Donate to Whisp"
 msgstr "Doar para o Whisp"
 
-#: src/whisp/window.py:546
+#: src/whisp/window.py:534
 msgid "Note pinned"
 msgstr "Nota fixada"
 
-#: src/whisp/window.py:577
+#: src/whisp/window.py:565
 msgid "Note Unpinned"
 msgstr "Nota desafixada"
 
-#: src/whisp/window.py:593
+#: src/whisp/window.py:584
 #, python-brace-format
 msgid ""
 "# 👋 Welcome to Whisp!\n"
@@ -896,62 +1039,62 @@ msgstr ""
 "({url})\n"
 "🗑️ Pressione `Ctrl+D` para excluir esta nota quando terminar de lê-la!"
 
-#: src/whisp/window.py:697
-msgid "Whisp just got better!"
-msgstr "Whisp acabou de melhorar!"
+#: src/whisp/window.py:695
+#, python-brace-format
+msgid "{version}: Notes Overview & Find/Replace"
+msgstr "{version}: visão geral de notas e localizar/substituir"
 
-#: src/whisp/window.py:698
-msgid "Changelogs"
-msgstr "Registros de alterações"
+#: src/whisp/window.py:696
+msgid "Details"
+msgstr "Detalhes"
 
-#: src/whisp/window.py:807
+#: src/whisp/window.py:805
 msgid "Note Copied"
 msgstr "Nota copiada"
 
-#: src/whisp/window.py:834
+#: src/whisp/window.py:832
 msgid "Note moved to front"
 msgstr "Nota movida para o topo"
 
-#: src/whisp/window.py:868
-msgid "Cannot delete the default empty note"
-msgstr "Não é possível excluir a nota vazia padrão"
-
-#: src/whisp/window.py:879
-msgid "Delete Note?"
-msgstr "Excluir nota?"
-
-#: src/whisp/window.py:880
-#, python-brace-format
-msgid ""
-"“{title}” will be moved to the trash. You can undo this with Ctrl+Shift+T."
-msgstr ""
-"“{title}” será movida para a lixeira. Pode ser desfeito com Ctrl+Shift+T."
-
-#: src/whisp/window.py:883
-msgid "Delete"
-msgstr "Excluir"
-
-#: src/whisp/window.py:908
+#: src/whisp/window.py:931
 msgid "Note deleted"
 msgstr "Nota excluída"
 
-#: src/whisp/window.py:927
+#: src/whisp/window.py:947
 #, python-brace-format
 msgid "Permanent delete fallback (Error: {error})"
 msgstr "Alternativa de exclusão permanente (erro: {error})"
 
-#: src/whisp/window.py:929
+#: src/whisp/window.py:949
 #, python-brace-format
 msgid "Failed to delete completely: {error}"
 msgstr "Falha ao excluir completamente: {error}"
 
-#: src/whisp/window.py:1273
+#: src/whisp/window.py:1315
 msgid "Entered Slate mode"
 msgstr "Entrou em modo Slate"
 
-#: src/whisp/window.py:1273
+#: src/whisp/window.py:1315
 msgid "Exited Slate mode"
 msgstr "Saiu de modo Slate"
+
+#~ msgid "Whisp just got better!"
+#~ msgstr "Whisp acabou de melhorar!"
+
+#~ msgid "Changelogs"
+#~ msgstr "Registros de alterações"
+
+#~ msgid "No Notes Found"
+#~ msgstr "Nenhuma nota localizada"
+
+#~ msgid "Try searching with different terms"
+#~ msgstr "Tente pesquisar com termos diferentes"
+
+#~ msgid "Back to Notes (Esc)"
+#~ msgstr "Voltar às notas (Esc)"
+
+#~ msgid "Search notes..."
+#~ msgstr "Pesquisar notas..."
 
 #~ msgid "Whisp (Development)"
 #~ msgstr "Whisp (desenvolvimento)"

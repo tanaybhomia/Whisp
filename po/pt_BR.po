@@ -2,16 +2,16 @@
 # Copyright (C) 2026 whisp's COPYRIGHT HOLDER
 # This file is distributed under the same license as the whisp package.
 # Vanessa Miranda <mvsmirs@gmail.com>, 2026.
-# Juliano de Souza Camargo <julianosc@pm.me>, 2026.
 # Álvaro Burns <(null)>, 2026.
+# Juliano de Souza Camargo <julianosc@pm.me>, 2026.
 #
 msgid ""
 msgstr ""
 "Project-Id-Version: whisp main\n"
 "Report-Msgid-Bugs-To: https://github.com/tanaybhomia/Whisp/issues\n"
-"POT-Creation-Date: 2026-12-02 13:47+0000\n"
-"PO-Revision-Date: 2026-12-01 19:33-0300\n"
-"Last-Translator: Álvaro Burns <\n"
+"POT-Creation-Date: 2026-12-05 17:32+0000\n"
+"PO-Revision-Date: 2026-12-06 15:15-0300\n"
+"Last-Translator: Juliano de Souza Camargo <julianosc@pm.me>\n"
 "Language-Team: Brazilian Portuguese <https://br.gnome.org/traducao/>\n"
 "Language: pt_BR\n"
 "MIME-Version: 1.0\n"
@@ -179,8 +179,8 @@ msgid ""
 "Notes are not deleted. They are simply hidden from the app to reduce "
 "clutter, but remain fully searchable via Ctrl+O."
 msgstr ""
-"As notas não são excluídas. Elas são apenas ocultadas do aplicativo "
-"para reduzir a desordem, mas permanecem totalmente pesquisáveis via Ctrl+O."
+"As notas não são excluídas. Elas são apenas ocultadas do aplicativo para "
+"reduzir a desordem, mas permanecem totalmente pesquisáveis via Ctrl+O."
 
 #: src/whisp/dialogs/preferences.py:183
 msgid "Never"
@@ -432,7 +432,7 @@ msgstr ""
 "span>"
 
 #: src/whisp/dialogs/preferences.py:597 src/whisp/overview.py:1338
-#: src/whisp/window.py:883
+#: src/whisp/window.py:886
 msgid "Cancel"
 msgstr "Cancelar"
 
@@ -457,8 +457,9 @@ msgstr "Atualizações desde a última visita"
 msgid ""
 "Search all the notes with highlighted previews, Drag and Drop the notes or "
 "delete them. Trigger it with Ctrl+O."
-msgstr "Procure todas as notas com pré-visualizações realçadas, arraste e solte as notas "
-"ou as exclua. Use isto com Ctrl+O"
+msgstr ""
+"Procure todas as notas com pré-visualizações realçadas, arraste e solte as "
+"notas ou as exclua. Use isto com Ctrl+O"
 
 #: src/whisp/dialogs/whats_new.py:103
 msgid "Try Notes Overview"
@@ -500,187 +501,187 @@ msgstr ""
 msgid "❤ Support Whisp"
 msgstr "Apoie o Whisp ❤"
 
-#: src/whisp/editor.py:359
+#: src/whisp/editor.py:382
 msgid "Toggle AutoPaste clipboard collector"
 msgstr "Alternar colar automaticamente da área de trabalho"
 
-#: src/whisp/editor.py:360
+#: src/whisp/editor.py:383
 msgid "Insert word count of current note"
 msgstr "Inserir contagem de palavras da nota atual"
 
-#: src/whisp/editor.py:361 src/whisp/editor.py:365
+#: src/whisp/editor.py:384 src/whisp/editor.py:388
 msgid "Current date"
 msgstr "Data atual"
 
-#: src/whisp/editor.py:362 src/whisp/editor.py:366
+#: src/whisp/editor.py:385 src/whisp/editor.py:389
 msgid "Date offset (+/- days)"
 msgstr "Deslocamento de data (+/- dias)"
 
-#: src/whisp/editor.py:363
+#: src/whisp/editor.py:386
 msgid "Tomorrow's date"
 msgstr "Data de amanhã"
 
-#: src/whisp/editor.py:364
+#: src/whisp/editor.py:387
 msgid "Yesterday's date"
 msgstr "Data de ontem"
 
-#: src/whisp/editor.py:367
+#: src/whisp/editor.py:390
 msgid "Current date and time"
 msgstr "Data e hora atuais"
 
-#: src/whisp/editor.py:368 src/whisp/editor.py:369
+#: src/whisp/editor.py:391 src/whisp/editor.py:392
 msgid "Current time"
 msgstr "Hora atual"
 
-#: src/whisp/editor.py:370
+#: src/whisp/editor.py:393
 msgid "Random numbers"
 msgstr "Números aleatórios"
 
-#: src/whisp/editor.py:371
+#: src/whisp/editor.py:394
 msgid "Random letters"
 msgstr "Letras aleatórias"
 
-#: src/whisp/editor.py:372
+#: src/whisp/editor.py:395
 msgid "Random alphanumeric"
 msgstr "Alfanumérico aleatório"
 
-#: src/whisp/editor.py:373
+#: src/whisp/editor.py:396
 msgid "Insert a random inspirational quote"
 msgstr "Inserir uma citação inspiradora aleatória"
 
-#: src/whisp/editor.py:374
+#: src/whisp/editor.py:397
 msgid "Open a random Wikipedia page"
 msgstr "Abrir uma página aleatória da Wikipedia"
 
-#: src/whisp/editor.py:375
+#: src/whisp/editor.py:398
 msgid "Ask the Magic 8-Ball"
 msgstr "Perguntar à Bola 8 Mágica"
 
-#: src/whisp/editor.py:376
+#: src/whisp/editor.py:399
 msgid "Insert standard placeholder text"
 msgstr "Inserir texto de preenchimento padrão"
 
-#: src/whisp/editor.py:377
+#: src/whisp/editor.py:400
 msgid "Generate a secure 16-char password"
 msgstr "Gerar uma senha segura de 16 caracteres"
 
-#: src/whisp/editor.py:378
+#: src/whisp/editor.py:401
 msgid "Generate a standard developer UUID"
 msgstr "Gerar um UUID padrão de desenvolvedor"
 
-#: src/whisp/editor.py:379
+#: src/whisp/editor.py:402
 msgid "Roll a 20-sided die"
 msgstr "Rolar um dado de 20 faces"
 
-#: src/whisp/editor.py:380
+#: src/whisp/editor.py:403
 msgid "Roll a d20 die"
 msgstr "Rolar um dado d20"
 
-#: src/whisp/editor.py:381
+#: src/whisp/editor.py:404
 msgid "Roll 4 d6 dice"
 msgstr "Rolar 4 dados d6"
 
-#: src/whisp/editor.py:382
+#: src/whisp/editor.py:405
 msgid "Convert document to uppercase"
 msgstr "Converter documento para maiúsculas"
 
-#: src/whisp/editor.py:383
+#: src/whisp/editor.py:406
 msgid "Convert document to lowercase"
 msgstr "Converter documento para minúsculas"
 
-#: src/whisp/editor.py:384
+#: src/whisp/editor.py:407
 msgid "Convert document to sentence case"
 msgstr "Converter documento para formato de frase"
 
-#: src/whisp/editor.py:385
+#: src/whisp/editor.py:408
 msgid "Convert document to title case"
 msgstr "Converter documento para formato de título"
 
-#: src/whisp/editor.py:386
+#: src/whisp/editor.py:409
 msgid "Capitalize first letter"
 msgstr "Capitalizar primeira letra"
 
-#: src/whisp/editor.py:387
+#: src/whisp/editor.py:410
 msgid "Strip surrounding quotes"
 msgstr "Remover aspas ao redor"
 
-#: src/whisp/editor.py:388
+#: src/whisp/editor.py:411
 msgid "Add text to the end of every line"
 msgstr "Adicionar texto ao final de cada linha"
 
-#: src/whisp/editor.py:389
+#: src/whisp/editor.py:412
 msgid "Add text to the beginning of every line"
 msgstr "Adicionar texto ao início de cada linha"
 
-#: src/whisp/editor.py:390
+#: src/whisp/editor.py:413
 msgid "Find and replace text"
 msgstr "Localizar e substituir texto"
 
-#: src/whisp/editor.py:391
+#: src/whisp/editor.py:414
 msgid "Sort lines alphabetically"
 msgstr "Ordenar linhas alfabeticamente"
 
-#: src/whisp/editor.py:392
+#: src/whisp/editor.py:415
 msgid "Sort lines by first number"
 msgstr "Ordenar linhas pelo primeiro número"
 
-#: src/whisp/editor.py:393
+#: src/whisp/editor.py:416
 msgid "Reverse line order"
 msgstr "Inverter ordem das linhas"
 
-#: src/whisp/editor.py:394
+#: src/whisp/editor.py:417
 msgid "Remove empty lines"
 msgstr "Remover linhas vazias"
 
-#: src/whisp/editor.py:395
+#: src/whisp/editor.py:418
 msgid "Remove lines containing text"
 msgstr "Remover linhas contendo texto"
 
-#: src/whisp/editor.py:396
+#: src/whisp/editor.py:419
 msgid "Remove lines not containing text"
 msgstr "Remover linhas que não contêm texto"
 
-#: src/whisp/editor.py:397
+#: src/whisp/editor.py:420
 msgid "Keep only lines containing text"
 msgstr "Manter apenas linhas contendo texto"
 
-#: src/whisp/editor.py:398
+#: src/whisp/editor.py:421
 msgid "Keep only lines not containing text"
 msgstr "Manter apenas linhas que não contêm texto"
 
-#: src/whisp/editor.py:399
+#: src/whisp/editor.py:422
 msgid "Trim whitespace from all lines"
 msgstr "Remover espaços em branco de todas as linhas"
 
-#: src/whisp/editor.py:400
+#: src/whisp/editor.py:423
 msgid "Remove duplicate lines"
 msgstr "Remover linhas duplicadas"
 
-#: src/whisp/editor.py:401
+#: src/whisp/editor.py:424
 msgid "Find and group duplicate lines"
 msgstr "Localizar e agrupar linhas duplicadas"
 
-#: src/whisp/editor.py:402
+#: src/whisp/editor.py:425
 msgid "Convert comma-separated items to list"
 msgstr "Converter itens separados por vírgula em lista"
 
-#: src/whisp/editor.py:403
+#: src/whisp/editor.py:426
 msgid "Convert commas to custom delimiter"
 msgstr "Converter vírgulas em delimitador personalizado"
 
-#: src/whisp/editor.py:404
+#: src/whisp/editor.py:427
 msgid "Convert lines to comma-separated"
 msgstr "Converter linhas em separadas por vírgula"
 
-#: src/whisp/editor.py:405
+#: src/whisp/editor.py:428
 msgid "Convert lines to custom delimiter"
 msgstr "Converter linhas em delimitador personalizado"
 
-#: src/whisp/editor.py:406
+#: src/whisp/editor.py:429
 msgid "Move checked items to bottom"
 msgstr "Mover itens marcados para o final"
 
-#: src/whisp/editor.py:407
+#: src/whisp/editor.py:430
 msgid "Remove all checked items"
 msgstr "Remover todos os itens marcados"
 
@@ -860,59 +861,55 @@ msgstr "Nenhum texto localizado na imagem"
 msgid "Failed to extract text from image"
 msgstr "Falha ao extrair texto da imagem"
 
-#: src/whisp/find_bar.py:48
+#: src/whisp/find_bar.py:61 src/whisp/find_bar.py:89
 msgid "Search"
 msgstr "Pesquisar"
 
-#: src/whisp/find_bar.py:73
-msgid "Previous Match (Shift+Enter)"
-msgstr "Correspondência anterior (Shift+Enter)"
-
-#: src/whisp/find_bar.py:81
-msgid "Next Match (Enter)"
-msgstr "Próxima correspondência (Enter)"
-
-#: src/whisp/find_bar.py:92
-msgid "Re_gular Expressions"
-msgstr "E_xpressões regulares"
-
-#: src/whisp/find_bar.py:96
-msgid "_Case Sensitive"
-msgstr "_Distinguir maiúsculas e minúsculas"
-
-#: src/whisp/find_bar.py:100
-msgid "Match Whole _Word Only"
-msgstr "Corresponde apenas _toda a palavra"
-
-#: src/whisp/find_bar.py:114
-msgid "Search Options"
-msgstr "Opções de pesquisa"
-
-#: src/whisp/find_bar.py:120
-msgid "Close Search (Esc)"
-msgstr "Fechar pesquisa (Esc)"
-
-#: src/whisp/find_bar.py:133
-msgid "Replace with"
-msgstr "Repor com"
-
-#: src/whisp/find_bar.py:145
+#: src/whisp/find_bar.py:94 src/whisp/find_bar.py:176 src/whisp/find_bar.py:193
 msgid "Replace"
 msgstr "Repor"
 
-#: src/whisp/find_bar.py:148
+#: src/whisp/find_bar.py:104
+msgid "Re_gular Expressions"
+msgstr "E_xpressões regulares"
+
+#: src/whisp/find_bar.py:108
+msgid "_Case Sensitive"
+msgstr "_Distinguir maiúsculas e minúsculas"
+
+#: src/whisp/find_bar.py:112
+msgid "Match Whole _Word Only"
+msgstr "Corresponde apenas _toda a palavra"
+
+#: src/whisp/find_bar.py:127
+msgid "Search Options"
+msgstr "Opções de pesquisa"
+
+#: src/whisp/find_bar.py:143
+msgid "Previous Match (Shift+Enter)"
+msgstr "Correspondência anterior (Shift+Enter)"
+
+#: src/whisp/find_bar.py:152
+msgid "Next Match (Enter)"
+msgstr "Próxima correspondência (Enter)"
+
+#: src/whisp/find_bar.py:159
+msgid "Close Search (Esc)"
+msgstr "Fechar pesquisa (Esc)"
+
+#: src/whisp/find_bar.py:196
 msgid "Replace Current Match (Enter)"
 msgstr "Repor correspondência atual (Enter)"
 
-#: src/whisp/find_bar.py:152
-msgid "All"
-msgstr "Tudo"
+#: src/whisp/find_bar.py:200
+msgid "Replace All"
+msgstr "Substituir todas"
 
-#: src/whisp/find_bar.py:155
+#: src/whisp/find_bar.py:203
 msgid "Replace All Matches"
 msgstr "Repor todas as correspondentes"
 
-#: src/whisp/find_bar.py:376
+#: src/whisp/find_bar.py:482
 msgid "No results"
 msgstr "Nenhum resultado"
 
@@ -941,22 +938,22 @@ msgstr "Pesquisar notas"
 msgid "Default"
 msgstr "Padrão"
 
-#: src/whisp/overview.py:1323 src/whisp/window.py:869
+#: src/whisp/overview.py:1323 src/whisp/window.py:872
 msgid "Cannot delete the default empty note"
 msgstr "Não é possível excluir a nota vazia padrão"
 
-#: src/whisp/overview.py:1335 src/whisp/window.py:880
+#: src/whisp/overview.py:1335 src/whisp/window.py:883
 msgid "Delete Note?"
 msgstr "Excluir nota?"
 
-#: src/whisp/overview.py:1336 src/whisp/window.py:881
+#: src/whisp/overview.py:1336 src/whisp/window.py:884
 #, python-brace-format
 msgid ""
 "“{title}” will be moved to the trash. You can undo this with Ctrl+Shift+T."
 msgstr ""
 "“{title}” será movida para a lixeira. Pode ser desfeito com Ctrl+Shift+T."
 
-#: src/whisp/overview.py:1339 src/whisp/window.py:884
+#: src/whisp/overview.py:1339 src/whisp/window.py:887
 msgid "Delete"
 msgstr "Excluir"
 
@@ -980,15 +977,15 @@ msgstr "Sobre o Whisp"
 msgid "Donate to Whisp"
 msgstr "Doar para o Whisp"
 
-#: src/whisp/window.py:534
+#: src/whisp/window.py:535
 msgid "Note pinned"
 msgstr "Nota fixada"
 
-#: src/whisp/window.py:565
+#: src/whisp/window.py:566
 msgid "Note Unpinned"
 msgstr "Nota desafixada"
 
-#: src/whisp/window.py:584
+#: src/whisp/window.py:585
 #, python-brace-format
 msgid ""
 "# 👋 Welcome to Whisp!\n"
@@ -1039,44 +1036,50 @@ msgstr ""
 "({url})\n"
 "🗑️ Pressione `Ctrl+D` para excluir esta nota quando terminar de lê-la!"
 
-#: src/whisp/window.py:695
+#: src/whisp/window.py:696
 #, python-brace-format
 msgid "{version}: Notes Overview & Find/Replace"
 msgstr "{version}: visão geral de notas e localizar/substituir"
 
-#: src/whisp/window.py:696
+#: src/whisp/window.py:697
 msgid "Details"
 msgstr "Detalhes"
 
-#: src/whisp/window.py:805
+#: src/whisp/window.py:808
 msgid "Note Copied"
 msgstr "Nota copiada"
 
-#: src/whisp/window.py:832
+#: src/whisp/window.py:835
 msgid "Note moved to front"
 msgstr "Nota movida para o topo"
 
-#: src/whisp/window.py:931
+#: src/whisp/window.py:934
 msgid "Note deleted"
 msgstr "Nota excluída"
 
-#: src/whisp/window.py:947
+#: src/whisp/window.py:950
 #, python-brace-format
 msgid "Permanent delete fallback (Error: {error})"
 msgstr "Alternativa de exclusão permanente (erro: {error})"
 
-#: src/whisp/window.py:949
+#: src/whisp/window.py:952
 #, python-brace-format
 msgid "Failed to delete completely: {error}"
 msgstr "Falha ao excluir completamente: {error}"
 
-#: src/whisp/window.py:1315
+#: src/whisp/window.py:1366
 msgid "Entered Slate mode"
 msgstr "Entrou em modo Slate"
 
-#: src/whisp/window.py:1315
+#: src/whisp/window.py:1366
 msgid "Exited Slate mode"
 msgstr "Saiu de modo Slate"
+
+#~ msgid "Replace with"
+#~ msgstr "Repor com"
+
+#~ msgid "All"
+#~ msgstr "Tudo"
 
 #~ msgid "Whisp just got better!"
 #~ msgstr "Whisp acabou de melhorar!"

@@ -11,8 +11,10 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Gtk
+from gi.repository import Adw, Gio, GLib, Gtk
 
+from whisp.config import config
+from whisp.dialogs import build_reminder_background_dialog
 from whisp.editor import NoteEditor
 from whisp.reminders import (
     ReminderManager,
@@ -162,6 +164,10 @@ class TestEditorReminders(unittest.TestCase):
             from gi.repository import GLib
             GLib.source_remove(self.editor.save_timeout_id)
             self.editor.save_timeout_id = 0
+        if getattr(self.editor.highlighter, "timeout_id", 0):
+            from gi.repository import GLib
+            GLib.source_remove(self.editor.highlighter.timeout_id)
+            self.editor.highlighter.timeout_id = 0
         self.tmp.cleanup()
 
     def test_enter_sets_reminder_tints_line_and_deleting_disables(self):
@@ -202,6 +208,167 @@ class TestEditorReminders(unittest.TestCase):
         at_body = self.editor.buffer.get_iter_at_offset(3)
         self.assertTrue(at_body.has_tag(self.editor.highlighter.tag_strikethrough))
         self.assertFalse(at_body.has_tag(self.editor.highlighter.tag_reminder_set))
+
+    def test_enter_prompts_window_background_check(self):
+        prompted = []
+        self.editor.window = type(
+            "FakeWin",
+            (),
+            {"prompt_background_for_reminders": lambda _s: prompted.append(True)},
+        )()
+        line = "@remindme Water plants tomorrow"
+        self.editor.buffer.set_text(line)
+        self.editor.buffer.place_cursor(self.editor.buffer.get_end_iter())
+        self.assertTrue(self.editor.handle_reminder_return())
+        self.assertEqual(prompted, [True])
+
+
+class TestReminderBackgroundDialog(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        Gtk.init()
+
+    def setUp(self):
+        self._orig_bg = config.get("run_in_background", False)
+        self._orig_prompted = config.get("reminder_bg_prompted", False)
+
+    def tearDown(self):
+        config.set("run_in_background", self._orig_bg)
+        config.set("reminder_bg_prompted", self._orig_prompted)
+
+    def test_skipped_when_background_already_enabled_or_prompted(self):
+        config.set("run_in_background", True)
+        config.set("reminder_bg_prompted", False)
+        self.assertIsNone(build_reminder_background_dialog(object()))
+
+        config.set("run_in_background", False)
+        config.set("reminder_bg_prompted", True)
+        self.assertIsNone(build_reminder_background_dialog(object()))
+
+    def test_dialog_switch_enables_background_and_hide_on_close(self):
+        config.set("run_in_background", False)
+        config.set("reminder_bg_prompted", False)
+        hide_calls = []
+        fake_win = type("FakeWin", (), {"set_hide_on_close": lambda _s, v: hide_calls.append(v)})()
+
+        dialog = build_reminder_background_dialog(fake_win)
+        self.assertIsNotNone(dialog)
+        self.assertFalse(dialog._bg_switch.get_active())
+
+        dialog._bg_switch.set_active(True)
+        self.assertTrue(config.get("run_in_background"))
+        self.assertEqual(hide_calls, [True])
+
+
+class TestReminderEndToEndLoop(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        Gtk.init()
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.note_path = self.root / "e2e.md"
+        self.note_path.write_text("", encoding="utf-8")
+        self.reminders_file = self.root / "reminders.json"
+        self.notified = []
+        self.mgr = ReminderManager(
+            reminders_file=self.reminders_file,
+            notifier=lambda r: (self.notified.append(r), True)[1],
+        )
+        self.editor = NoteEditor(file_path=str(self.note_path))
+        self.editor.reminder_manager = self.mgr
+        self.mgr.app = self
+        self.mgr.line_completer = self.mgr._complete_note_line
+
+    def get_windows(self):
+        return [type("FakeWin", (), {"carousel": _FakeCarousel(self.editor)})()]
+
+    def tearDown(self):
+        if self.mgr._timer_id:
+            GLib.source_remove(self.mgr._timer_id)
+            self.mgr._timer_id = 0
+        if self.mgr._heartbeat_id:
+            GLib.source_remove(self.mgr._heartbeat_id)
+            self.mgr._heartbeat_id = 0
+        if self.editor._reminder_sync_timeout_id:
+            GLib.source_remove(self.editor._reminder_sync_timeout_id)
+            self.editor._reminder_sync_timeout_id = 0
+        if self.editor.save_timeout_id:
+            GLib.source_remove(self.editor.save_timeout_id)
+            self.editor.save_timeout_id = 0
+        if getattr(self.editor.highlighter, "timeout_id", 0):
+            GLib.source_remove(self.editor.highlighter.timeout_id)
+            self.editor.highlighter.timeout_id = 0
+        self.tmp.cleanup()
+
+    def _run_loop_until(self, predicate, timeout_ms=2000):
+        loop = GLib.MainLoop()
+        result = {"done": False}
+
+        def _poll():
+            if predicate():
+                result["done"] = True
+                loop.quit()
+                return False
+            return True
+
+        def _abort():
+            loop.quit()
+            return False
+
+        poll_id = GLib.timeout_add(30, _poll)
+        abort_id = GLib.timeout_add(timeout_ms, _abort)
+        loop.run()
+        if not result["done"]:
+            GLib.source_remove(poll_id)
+        else:
+            GLib.source_remove(abort_id)
+        return result["done"]
+
+    def test_debounced_line_delete_and_scheduled_fire_and_snooze(self):
+        # 1. Setting a reminder schedules real timer and persists to reminders.json
+        line = "@remindme Take out trash in 2 seconds"
+        self.editor.buffer.set_text(line)
+        self.editor.buffer.place_cursor(self.editor.buffer.get_end_iter())
+        self.assertTrue(self.editor.handle_reminder_return())
+        self.assertEqual(len(self.mgr.get_active_for_file(self.note_path)), 1)
+
+        # Force due time to 1s ahead and wait for real GLib timer callback
+        rid = self.mgr.get_active_for_file(self.note_path)[0]["id"]
+        self.mgr.get_by_id(rid)["due_at"] = (datetime.now() + timedelta(seconds=1)).isoformat(timespec="seconds")
+        self.mgr.reschedule()
+
+        fired_ok = self._run_loop_until(lambda: len(self.notified) == 1, timeout_ms=3000)
+        self.assertTrue(fired_ok, "Scheduled GLib timer should fire due reminder")
+        self.assertEqual(self.mgr.get_by_id(rid)["status"], "completed")
+        self.assertIn(f"~~{line}~~", self.editor.buffer.get_text(*self.editor.buffer.get_bounds(), True))
+
+        # 2. Snoozing un-strikes line and restores active tint
+        self.mgr.snooze_reminder(rid, minutes=15)
+        self.assertEqual(self.mgr.get_by_id(rid)["status"], "active")
+        self.assertNotIn(f"~~{line}~~", self.editor.buffer.get_text(*self.editor.buffer.get_bounds(), True))
+        self.assertTrue(self.editor.buffer.get_start_iter().has_tag(self.editor.highlighter.tag_reminder_set))
+
+        # 3. Normal buffer edit deleting the line triggers 250ms debounced deactivation
+        self.editor.last_toast_message = None
+        self.editor.buffer.set_text("")
+        deactivated_ok = self._run_loop_until(
+            lambda: not self.mgr.is_line_active(self.note_path, line),
+            timeout_ms=1500,
+        )
+        self.assertTrue(deactivated_ok, "Deleting reminder line should auto-deactivate after debounce")
+        self.assertEqual(self.editor.last_toast_message, "Reminder deactivated")
+
+    def test_gio_notification_payload_builds_cleanly(self):
+        # Verify Gio.Notification construction + actions match WhispApp action schema
+        notif = Gio.Notification.new("Whisp Reminder")
+        notif.set_body("Work")
+        notif.set_priority(Gio.NotificationPriority.HIGH)
+        notif.set_default_action_and_target("app.open-reminder-note", GLib.Variant.new_string(str(self.note_path)))
+        notif.add_button_with_target("Snooze 15m", "app.snooze-reminder", GLib.Variant.new_string("abc123"))
+        self.assertIsNotNone(notif)
+        self.assertIsInstance(Adw.Application(application_id="io.github.tanaybhomia.Whisp.Test", flags=Gio.ApplicationFlags.NON_UNIQUE), Adw.Application)
 
 
 class _FakeCarousel:

@@ -8,8 +8,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: whisp main\n"
 "Report-Msgid-Bugs-To: https://github.com/tanaybhomia/Whisp/issues\n"
-"POT-Creation-Date: 2026-12-02 13:47+0000\n"
-"PO-Revision-Date: 2026-12-03 22:42+0100\n"
+"POT-Creation-Date: 2026-12-05 17:32+0000\n"
+"PO-Revision-Date: 2026-12-06 12:33+0100\n"
 "Last-Translator: Martin Srebotnjak <miles@filmsi.net>\n"
 "Language-Team: Slovenian GNOME Translation Team <gnome-si@googlegroups.com>\n"
 "Language: sl\n"
@@ -432,7 +432,7 @@ msgstr ""
 "span>"
 
 #: src/whisp/dialogs/preferences.py:597 src/whisp/overview.py:1338
-#: src/whisp/window.py:883
+#: src/whisp/window.py:886
 msgid "Cancel"
 msgstr "Prekliči"
 
@@ -500,187 +500,187 @@ msgstr ""
 msgid "❤ Support Whisp"
 msgstr "❤ Podprite Snopič!"
 
-#: src/whisp/editor.py:359
+#: src/whisp/editor.py:382
 msgid "Toggle AutoPaste clipboard collector"
 msgstr "Vklop/izklop zbiralnika odložišča Samoprilepi"
 
-#: src/whisp/editor.py:360
+#: src/whisp/editor.py:383
 msgid "Insert word count of current note"
 msgstr "Vstavi število besed v trenutni opombi"
 
-#: src/whisp/editor.py:361 src/whisp/editor.py:365
+#: src/whisp/editor.py:384 src/whisp/editor.py:388
 msgid "Current date"
 msgstr "Trenutni datum"
 
-#: src/whisp/editor.py:362 src/whisp/editor.py:366
+#: src/whisp/editor.py:385 src/whisp/editor.py:389
 msgid "Date offset (+/- days)"
 msgstr "Datumski zamik (+/- dni)"
 
-#: src/whisp/editor.py:363
+#: src/whisp/editor.py:386
 msgid "Tomorrow's date"
 msgstr "Jutrišnji datum"
 
-#: src/whisp/editor.py:364
+#: src/whisp/editor.py:387
 msgid "Yesterday's date"
 msgstr "Včerajšnji datum"
 
-#: src/whisp/editor.py:367
+#: src/whisp/editor.py:390
 msgid "Current date and time"
 msgstr "Trenutni datum in čas"
 
-#: src/whisp/editor.py:368 src/whisp/editor.py:369
+#: src/whisp/editor.py:391 src/whisp/editor.py:392
 msgid "Current time"
 msgstr "Trenutni čas"
 
-#: src/whisp/editor.py:370
+#: src/whisp/editor.py:393
 msgid "Random numbers"
 msgstr "Naključna števila"
 
-#: src/whisp/editor.py:371
+#: src/whisp/editor.py:394
 msgid "Random letters"
 msgstr "Naključne črke"
 
-#: src/whisp/editor.py:372
+#: src/whisp/editor.py:395
 msgid "Random alphanumeric"
 msgstr "Naključno alfanumerično"
 
-#: src/whisp/editor.py:373
+#: src/whisp/editor.py:396
 msgid "Insert a random inspirational quote"
 msgstr "Vstavi naključni navdihujoč citat"
 
-#: src/whisp/editor.py:374
+#: src/whisp/editor.py:397
 msgid "Open a random Wikipedia page"
 msgstr "Odpri naključno stran na Wikipediji"
 
-#: src/whisp/editor.py:375
+#: src/whisp/editor.py:398
 msgid "Ask the Magic 8-Ball"
 msgstr "Vprašaj čarobno kroglo 8"
 
-#: src/whisp/editor.py:376
+#: src/whisp/editor.py:399
 msgid "Insert standard placeholder text"
 msgstr "Vstavi standardno nadomestno besedilo"
 
-#: src/whisp/editor.py:377
+#: src/whisp/editor.py:400
 msgid "Generate a secure 16-char password"
 msgstr "Ustvari varno geslo z 16 znaki"
 
-#: src/whisp/editor.py:378
+#: src/whisp/editor.py:401
 msgid "Generate a standard developer UUID"
 msgstr "Ustvari standardni UUID za razvijalce"
 
-#: src/whisp/editor.py:379
+#: src/whisp/editor.py:402
 msgid "Roll a 20-sided die"
 msgstr "Vrzi 20-stransko kocko"
 
-#: src/whisp/editor.py:380
+#: src/whisp/editor.py:403
 msgid "Roll a d20 die"
 msgstr "Vrzi kocko d20"
 
-#: src/whisp/editor.py:381
+#: src/whisp/editor.py:404
 msgid "Roll 4 d6 dice"
 msgstr "Vrzi 4 kocke d6"
 
-#: src/whisp/editor.py:382
+#: src/whisp/editor.py:405
 msgid "Convert document to uppercase"
 msgstr "Pretvori dokument v velike črke"
 
-#: src/whisp/editor.py:383
+#: src/whisp/editor.py:406
 msgid "Convert document to lowercase"
 msgstr "Pretvori dokument v male črke"
 
-#: src/whisp/editor.py:384
+#: src/whisp/editor.py:407
 msgid "Convert document to sentence case"
 msgstr "Pretvori dokument v velike začetnice"
 
-#: src/whisp/editor.py:385
+#: src/whisp/editor.py:408
 msgid "Convert document to title case"
 msgstr "Pretvori izbor besedila v besede z veliko začetnico"
 
-#: src/whisp/editor.py:386
+#: src/whisp/editor.py:409
 msgid "Capitalize first letter"
 msgstr "Prve črke v velike začetnice"
 
-#: src/whisp/editor.py:387
+#: src/whisp/editor.py:410
 msgid "Strip surrounding quotes"
 msgstr "Odstrani objemajoče narekovaje"
 
-#: src/whisp/editor.py:388
+#: src/whisp/editor.py:411
 msgid "Add text to the end of every line"
 msgstr "Dodaj besedilo na konec vsake vrstice"
 
-#: src/whisp/editor.py:389
+#: src/whisp/editor.py:412
 msgid "Add text to the beginning of every line"
 msgstr "Dodaj besedilo na začetek vsake vrstice"
 
-#: src/whisp/editor.py:390
+#: src/whisp/editor.py:413
 msgid "Find and replace text"
 msgstr "Poišči in zamenjaj besedilo"
 
-#: src/whisp/editor.py:391
+#: src/whisp/editor.py:414
 msgid "Sort lines alphabetically"
 msgstr "Vrstice razvrsti po abecedi"
 
-#: src/whisp/editor.py:392
+#: src/whisp/editor.py:415
 msgid "Sort lines by first number"
 msgstr "Vrstice razvrsti po prvi številki"
 
-#: src/whisp/editor.py:393
+#: src/whisp/editor.py:416
 msgid "Reverse line order"
 msgstr "Preobrni zaporedje vrstic"
 
-#: src/whisp/editor.py:394
+#: src/whisp/editor.py:417
 msgid "Remove empty lines"
 msgstr "Odstrani prazne vrstice"
 
-#: src/whisp/editor.py:395
+#: src/whisp/editor.py:418
 msgid "Remove lines containing text"
 msgstr "Odstrani vrstice, ki vsebujejo besedilo"
 
-#: src/whisp/editor.py:396
+#: src/whisp/editor.py:419
 msgid "Remove lines not containing text"
 msgstr "Odstrani vrstice, ki ne vsebujejo besedila"
 
-#: src/whisp/editor.py:397
+#: src/whisp/editor.py:420
 msgid "Keep only lines containing text"
 msgstr "Ohrani le vrstice, ki vsebujejo besedilo"
 
-#: src/whisp/editor.py:398
+#: src/whisp/editor.py:421
 msgid "Keep only lines not containing text"
 msgstr "Ohrani le vrstice, ki ne vsebujejo besedila"
 
-#: src/whisp/editor.py:399
+#: src/whisp/editor.py:422
 msgid "Trim whitespace from all lines"
 msgstr "Obreži končne presledne znake v vseh vrsticah"
 
-#: src/whisp/editor.py:400
+#: src/whisp/editor.py:423
 msgid "Remove duplicate lines"
 msgstr "Odstrani podvojene vrstice"
 
-#: src/whisp/editor.py:401
+#: src/whisp/editor.py:424
 msgid "Find and group duplicate lines"
 msgstr "Poišči in združi podvojene vrstice"
 
-#: src/whisp/editor.py:402
+#: src/whisp/editor.py:425
 msgid "Convert comma-separated items to list"
 msgstr "Pretvori seznam elementov, ločenih z vejico, v seznam"
 
-#: src/whisp/editor.py:403
+#: src/whisp/editor.py:426
 msgid "Convert commas to custom delimiter"
 msgstr "Pretvori vejice v ločilo po meri"
 
-#: src/whisp/editor.py:404
+#: src/whisp/editor.py:427
 msgid "Convert lines to comma-separated"
 msgstr "Pretvori vrstice v z vejico ločen seznam"
 
-#: src/whisp/editor.py:405
+#: src/whisp/editor.py:428
 msgid "Convert lines to custom delimiter"
 msgstr "Pretvori vrstice v ločilo po meri"
 
-#: src/whisp/editor.py:406
+#: src/whisp/editor.py:429
 msgid "Move checked items to bottom"
 msgstr "Premakni potrjene postavke na dno"
 
-#: src/whisp/editor.py:407
+#: src/whisp/editor.py:430
 msgid "Remove all checked items"
 msgstr "Odstrani vse potrjene predmete"
 
@@ -860,59 +860,55 @@ msgstr "Na sliki ni razpoznanega besedila"
 msgid "Failed to extract text from image"
 msgstr "Iz slike ni bilo mogoče izvleči besedila"
 
-#: src/whisp/find_bar.py:48
+#: src/whisp/find_bar.py:61 src/whisp/find_bar.py:89
 msgid "Search"
 msgstr "Iskanje"
 
-#: src/whisp/find_bar.py:73
-msgid "Previous Match (Shift+Enter)"
-msgstr "Predhodni zadetek (dvigalka+vnašalka)"
-
-#: src/whisp/find_bar.py:81
-msgid "Next Match (Enter)"
-msgstr "Naslednji zadetek (vnašalka)"
-
-#: src/whisp/find_bar.py:92
-msgid "Re_gular Expressions"
-msgstr "_Regularni izrazi"
-
-#: src/whisp/find_bar.py:96
-msgid "_Case Sensitive"
-msgstr "_Razlikuj velike in male črke"
-
-#: src/whisp/find_bar.py:100
-msgid "Match Whole _Word Only"
-msgstr "Išči le _cele besede"
-
-#: src/whisp/find_bar.py:114
-msgid "Search Options"
-msgstr "Možnosti iskanja"
-
-#: src/whisp/find_bar.py:120
-msgid "Close Search (Esc)"
-msgstr "Zapri iskanje (ubežnica)"
-
-#: src/whisp/find_bar.py:133
-msgid "Replace with"
-msgstr "Zamenjaj z"
-
-#: src/whisp/find_bar.py:145
+#: src/whisp/find_bar.py:94 src/whisp/find_bar.py:176 src/whisp/find_bar.py:193
 msgid "Replace"
 msgstr "Zamenjaj"
 
-#: src/whisp/find_bar.py:148
+#: src/whisp/find_bar.py:104
+msgid "Re_gular Expressions"
+msgstr "_Regularni izrazi"
+
+#: src/whisp/find_bar.py:108
+msgid "_Case Sensitive"
+msgstr "_Razlikuj velike in male črke"
+
+#: src/whisp/find_bar.py:112
+msgid "Match Whole _Word Only"
+msgstr "Išči le _cele besede"
+
+#: src/whisp/find_bar.py:127
+msgid "Search Options"
+msgstr "Možnosti iskanja"
+
+#: src/whisp/find_bar.py:143
+msgid "Previous Match (Shift+Enter)"
+msgstr "Predhodni zadetek (dvigalka+vnašalka)"
+
+#: src/whisp/find_bar.py:152
+msgid "Next Match (Enter)"
+msgstr "Naslednji zadetek (vnašalka)"
+
+#: src/whisp/find_bar.py:159
+msgid "Close Search (Esc)"
+msgstr "Zapri iskanje (ubežnica)"
+
+#: src/whisp/find_bar.py:196
 msgid "Replace Current Match (Enter)"
 msgstr "Zamenjaj trenutni zadetek (vnašalka)"
 
-#: src/whisp/find_bar.py:152
-msgid "All"
-msgstr "Vse"
+#: src/whisp/find_bar.py:200
+msgid "Replace All"
+msgstr "Zamenjaj vse"
 
-#: src/whisp/find_bar.py:155
+#: src/whisp/find_bar.py:203
 msgid "Replace All Matches"
 msgstr "Zamenjaj vse zadetke"
 
-#: src/whisp/find_bar.py:376
+#: src/whisp/find_bar.py:482
 msgid "No results"
 msgstr "Ni najdenih zadetkov."
 
@@ -941,15 +937,15 @@ msgstr "Išči po zapiskih"
 msgid "Default"
 msgstr "Privzeto"
 
-#: src/whisp/overview.py:1323 src/whisp/window.py:869
+#: src/whisp/overview.py:1323 src/whisp/window.py:872
 msgid "Cannot delete the default empty note"
 msgstr "Privzetega zapiska ni mogoče izbrisati"
 
-#: src/whisp/overview.py:1335 src/whisp/window.py:880
+#: src/whisp/overview.py:1335 src/whisp/window.py:883
 msgid "Delete Note?"
 msgstr "Ali želite izbrisati zapisek?"
 
-#: src/whisp/overview.py:1336 src/whisp/window.py:881
+#: src/whisp/overview.py:1336 src/whisp/window.py:884
 #, python-brace-format
 msgid ""
 "“{title}” will be moved to the trash. You can undo this with Ctrl+Shift+T."
@@ -957,7 +953,7 @@ msgstr ""
 "»{title}« bo prestavljen v koš. To lahko razveljavite s tipkami "
 "krmilka+dvigalka+T."
 
-#: src/whisp/overview.py:1339 src/whisp/window.py:884
+#: src/whisp/overview.py:1339 src/whisp/window.py:887
 msgid "Delete"
 msgstr "Izbriši"
 
@@ -981,15 +977,15 @@ msgstr "O programu Snopič"
 msgid "Donate to Whisp"
 msgstr "Donirajte Snopiču"
 
-#: src/whisp/window.py:534
+#: src/whisp/window.py:535
 msgid "Note pinned"
 msgstr "Zapisek pripet"
 
-#: src/whisp/window.py:565
+#: src/whisp/window.py:566
 msgid "Note Unpinned"
 msgstr "Zapisek odpet"
 
-#: src/whisp/window.py:584
+#: src/whisp/window.py:585
 #, python-brace-format
 msgid ""
 "# 👋 Welcome to Whisp!\n"
@@ -1043,41 +1039,41 @@ msgstr ""
 "\n"
 "🗑️ Pritisnite `krmilka+D`, da izbrišete za zapisek, ko ste ga prebrali!"
 
-#: src/whisp/window.py:695
+#: src/whisp/window.py:696
 #, python-brace-format
 msgid "{version}: Notes Overview & Find/Replace"
 msgstr "{version}: Pregled zapiskov in Najdi/zamenjaj"
 
-#: src/whisp/window.py:696
+#: src/whisp/window.py:697
 msgid "Details"
 msgstr "Podrobnosti"
 
-#: src/whisp/window.py:805
+#: src/whisp/window.py:808
 msgid "Note Copied"
 msgstr "Zapisek kopiran"
 
-#: src/whisp/window.py:832
+#: src/whisp/window.py:835
 msgid "Note moved to front"
 msgstr "Zapisek pomaknjen v ospredje"
 
-#: src/whisp/window.py:931
+#: src/whisp/window.py:934
 msgid "Note deleted"
 msgstr "Beležka izbrisana"
 
-#: src/whisp/window.py:947
+#: src/whisp/window.py:950
 #, python-brace-format
 msgid "Permanent delete fallback (Error: {error})"
 msgstr "Rezervna možnost trajnega brisanja (napaka: {error})"
 
-#: src/whisp/window.py:949
+#: src/whisp/window.py:952
 #, python-brace-format
 msgid "Failed to delete completely: {error}"
 msgstr "Izbris ni bil v celoti uspešen: {error}"
 
-#: src/whisp/window.py:1315
+#: src/whisp/window.py:1366
 msgid "Entered Slate mode"
 msgstr "Vstop v način klape"
 
-#: src/whisp/window.py:1315
+#: src/whisp/window.py:1366
 msgid "Exited Slate mode"
 msgstr "Izhod iz načina klape"

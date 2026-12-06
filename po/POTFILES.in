@@ -10,5 +10,6 @@ src/whisp/editor_helpers/editor_paste.py
 src/whisp/find_bar.py
 src/whisp/main.py
 src/whisp/overview.py
+src/whisp/reminders.py
 src/whisp/text_search.py
 src/whisp/window.py

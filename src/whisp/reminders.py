@@ -637,8 +637,8 @@ class ReminderManager:
         r["due_at"] = (ref + timedelta(minutes=minutes)).replace(microsecond=0).isoformat(timespec="seconds")
         r["status"] = "active"
         r["completed_at"] = None
-        self._unstrike_note_line(r)
         self._rebuild_active_index()
+        self._unstrike_note_line(r)
         self.save()
         self.reschedule()
         return r

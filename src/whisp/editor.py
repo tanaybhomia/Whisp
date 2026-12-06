@@ -326,7 +326,7 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
             self._schedule_reminder_sync()
         if self.save_timeout_id:
             GLib.source_remove(self.save_timeout_id)
-        self.save_timeout_id = GLib.timeout_add(1000, self.save_file)
+        self.save_timeout_id = GLib.timeout_add(1000, self._on_save_timeout)
         
         if self.on_title_changed:
             self.on_title_changed(self)
@@ -410,6 +410,10 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
         self.buffer.place_cursor(end_iter)
         self.buffer.insert_at_cursor("\n")
         self.textview.scroll_to_mark(self.buffer.get_insert(), 0.05, False, 0.0, 0.0)
+
+        win = getattr(self, "window", None)
+        if win is not None and hasattr(win, "prompt_background_for_reminders"):
+            win.prompt_background_for_reminders()
         return True
 
     def draw_dividers(self, area, cr, width, height):
@@ -878,8 +882,15 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
         GLib.timeout_add(80, do_scroll)
         GLib.timeout_add(180, do_scroll)
 
-    def save_file(self):
+    def _on_save_timeout(self):
         self.save_timeout_id = 0
+        self.save_file()
+        return False
+
+    def save_file(self):
+        if self.save_timeout_id:
+            GLib.source_remove(self.save_timeout_id)
+            self.save_timeout_id = 0
         start, end = self.buffer.get_bounds()
         text = self.buffer.get_text(start, end, True)
         self.file_path.write_text(text, encoding='utf-8')

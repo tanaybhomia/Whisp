@@ -23,6 +23,7 @@ from whisp.dialogs import (
     get_latest_release_info,
     get_dynamic_version,
     export_note,
+    maybe_prompt_background_for_reminders,
 )
 
 if TYPE_CHECKING:
@@ -731,6 +732,9 @@ class WhispWindow(Adw.ApplicationWindow):
         win = WhatsNewWindow(self, version, date_str, releases_list)
         win.present()
 
+    def prompt_background_for_reminders(self):
+        return maybe_prompt_background_for_reminders(self)
+
     def add_note(self, file_path=None, grab_focus=True, index=None):
         if file_path is None:
             tracker.increment("notes_created")
@@ -912,6 +916,9 @@ class WhispWindow(Adw.ApplicationWindow):
             if hasattr(editor, 'save_timeout_id') and editor.save_timeout_id:
                 GLib.source_remove(editor.save_timeout_id)
                 editor.save_timeout_id = 0
+            if getattr(editor, '_reminder_sync_timeout_id', 0):
+                GLib.source_remove(editor._reminder_sync_timeout_id)
+                editor._reminder_sync_timeout_id = 0
 
             idx = -1
             for i in range(self.carousel.get_n_pages()):

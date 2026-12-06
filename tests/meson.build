@@ -66,5 +66,11 @@ test('Test find_bar.py',
   env: ['PYTHONPATH=' + join_paths(meson.project_source_root(), 'src')]
 )
 
+test('Test reminders.py',
+  python,
+  args: [join_paths(meson.current_source_dir(), 'test_reminders.py')],
+  env: ['PYTHONPATH=' + join_paths(meson.project_source_root(), 'src')]
+)
+
 
 

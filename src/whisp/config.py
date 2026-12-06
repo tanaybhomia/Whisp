@@ -16,7 +16,8 @@ STATE_KEYS = {
     "first_run",
     "last_seen_version",
     "last_active_note",
-    "wysiwyg_mode"
+    "wysiwyg_mode",
+    "reminder_bg_prompted"
 }
 
 class Config:
@@ -70,7 +71,8 @@ class Config:
             "first_run": True,
             "last_seen_version": "0.0.0",
             "last_active_note": None,
-            "wysiwyg_mode": False
+            "wysiwyg_mode": False,
+            "reminder_bg_prompted": False
         }
         self.load()
 

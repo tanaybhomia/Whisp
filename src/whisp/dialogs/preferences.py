@@ -443,49 +443,10 @@ class PreferencesDialog(Adw.PreferencesDialog):
         self._update_background_portal()
 
     def _update_background_portal(self):
-        is_startup = self.startup_switch.get_active()
-        is_hidden = self.hidden_switch.get_active()
-        
-        try:
-            bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
-            
-            command = ["whisp"]
-            if is_hidden:
-                command.append("--hidden")
-                
-            opts_dict = {
-                "reason": GLib.Variant("s", "Start Whisp in the background"),
-                "autostart": GLib.Variant("b", is_startup)
-            }
-            if is_startup:
-                opts_dict["commandline"] = GLib.Variant("as", command)
-                
-            options = GLib.Variant("a{sv}", opts_dict)
-            parameters = GLib.Variant.new_tuple(GLib.Variant("s", ""), options)
-            
-            def on_bg_response(conn, sender, path, iface, signame, params, ud):
-                pass
-                
-            def on_request(source, result, ud):
-                try:
-                    ret = source.call_finish(result)
-                    request_handle = ret.unpack()[0]
-                    bus.signal_subscribe(
-                        "org.freedesktop.portal.Desktop", "org.freedesktop.portal.Request",
-                        "Response", request_handle, None, Gio.DBusSignalFlags.NONE,
-                        on_bg_response, None
-                    )
-                except Exception as e:
-                    print("Background request error:", e)
-
-            bus.call(
-                "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
-                "org.freedesktop.portal.Background", "RequestBackground",
-                parameters, None, Gio.DBusCallFlags.NONE, -1, None,
-                on_request, None
-            )
-        except Exception as e:
-            print("Failed to request background portal via DBus:", e)
+        request_background_portal(
+            self.startup_switch.get_active(),
+            self.hidden_switch.get_active(),
+        )
 
     def on_theme_snippet_toggled(self, snippet):
         if snippet.get_active():
@@ -729,6 +690,123 @@ class PreferencesDialog(Adw.PreferencesDialog):
 
     def on_export_all_notes(self, btn):
         export_all_notes(self.parent_window, toast_target=self)
+
+
+def request_background_portal(is_startup: bool, is_hidden: bool = False):
+    """Sync autostart preference with the XDG Background Portal."""
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+
+        command = ["whisp"]
+        if is_hidden:
+            command.append("--hidden")
+
+        opts_dict = {
+            "reason": GLib.Variant("s", "Start Whisp in the background"),
+            "autostart": GLib.Variant("b", is_startup),
+        }
+        if is_startup:
+            opts_dict["commandline"] = GLib.Variant("as", command)
+
+        options = GLib.Variant("a{sv}", opts_dict)
+        parameters = GLib.Variant.new_tuple(GLib.Variant("s", ""), options)
+
+        def on_bg_response(conn, sender, path, iface, signame, params, ud):
+            pass
+
+        def on_request(source, result, ud):
+            try:
+                ret = source.call_finish(result)
+                request_handle = ret.unpack()[0]
+                bus.signal_subscribe(
+                    "org.freedesktop.portal.Desktop", "org.freedesktop.portal.Request",
+                    "Response", request_handle, None, Gio.DBusSignalFlags.NONE,
+                    on_bg_response, None,
+                )
+            except Exception as e:
+                print("Background request error:", e)
+
+        bus.call(
+            "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
+            "org.freedesktop.portal.Background", "RequestBackground",
+            parameters, None, Gio.DBusCallFlags.NONE, -1, None,
+            on_request, None,
+        )
+    except Exception as e:
+        print("Failed to request background portal via DBus:", e)
+
+
+def build_reminder_background_dialog(parent_window: "WhispWindow") -> Adw.AlertDialog | None:
+    """Create the one-time prompt dialog asking to enable background mode for reminders."""
+    if config.get("run_in_background", False) or config.get("reminder_bg_prompted", False):
+        return None
+
+    dialog = Adw.AlertDialog(
+        heading=_("Keep Whisp Running in Background?"),
+        body=_("Reminders can only notify you after closing Whisp when background mode is turned on."),
+    )
+
+    options_list = Gtk.ListBox()
+    options_list.set_selection_mode(Gtk.SelectionMode.NONE)
+    options_list.add_css_class("boxed-list")
+
+    bg_row = Adw.ActionRow(
+        title=_("Keep Running in Background"),
+        subtitle=_("Hide Whisp instead of quitting when closed"),
+    )
+    bg_switch = Gtk.Switch()
+    bg_switch.set_valign(Gtk.Align.CENTER)
+    bg_switch.set_active(bool(config.get("run_in_background", False)))
+    bg_row.add_suffix(bg_switch)
+    bg_row.set_activatable_widget(bg_switch)
+    options_list.append(bg_row)
+
+    startup_row = Adw.ActionRow(
+        title=_("Run on Startup"),
+        subtitle=_("Keep reminders active after a reboot"),
+    )
+    startup_switch = Gtk.Switch()
+    startup_switch.set_valign(Gtk.Align.CENTER)
+    startup_switch.set_active(bool(config.get("run_on_startup", False)))
+    startup_row.add_suffix(startup_switch)
+    startup_row.set_activatable_widget(startup_switch)
+    options_list.append(startup_row)
+
+    def on_bg_toggled(switch, _param):
+        is_bg = switch.get_active()
+        config.set("run_in_background", is_bg)
+        if hasattr(parent_window, "set_hide_on_close"):
+            parent_window.set_hide_on_close(is_bg)
+
+    def on_startup_toggled(switch, _param):
+        is_startup = switch.get_active()
+        config.set("run_on_startup", is_startup)
+        if not is_startup:
+            config.set("start_hidden", False)
+        request_background_portal(is_startup, bool(config.get("start_hidden", False)))
+
+    bg_switch.connect("notify::active", on_bg_toggled)
+    startup_switch.connect("notify::active", on_startup_toggled)
+
+    dialog._bg_switch = bg_switch
+    dialog._startup_switch = startup_switch
+    dialog.set_extra_child(options_list)
+    dialog.add_response("done", _("Done"))
+    dialog.set_default_response("done")
+    dialog.set_close_response("done")
+    dialog.connect("response", lambda *_a: config.set("reminder_bg_prompted", True))
+    return dialog
+
+
+def maybe_prompt_background_for_reminders(parent_window: "WhispWindow") -> Adw.AlertDialog | None:
+    """Present the one-time background prompt dialog when needed and return it."""
+    dialog = build_reminder_background_dialog(parent_window)
+    if dialog is None:
+        return None
+    config.set("reminder_bg_prompted", True)
+    if isinstance(parent_window, Gtk.Widget):
+        dialog.present(parent_window)
+    return dialog
 
 
 def show_preferences_dialog(parent_window: "WhispWindow") -> PreferencesDialog:

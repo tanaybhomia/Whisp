@@ -28,6 +28,7 @@ whisp_sources = [
   'whisp/overview.py',
   'whisp/find_bar.py',
   'whisp/stats.py',
+  'whisp/reminders.py',
 ]
 
 whisp_dialogs_sources = [

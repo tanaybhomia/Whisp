@@ -10,6 +10,7 @@ from gi.repository import Gtk, Adw, Gdk, Gio, GLib, Pango, GObject
 from whisp.config import config, DATA_DIR, TRASH_DIR
 from whisp.editor import NoteEditor
 from whisp.stats import tracker
+from whisp.reminders import reminder_manager
 from whisp.search_popover import NoteSearchPopover, NoteListBoxRow
 from whisp.overview import NotesOverview
 from whisp.find_bar import FindBar
@@ -932,6 +933,9 @@ class WhispWindow(Adw.ApplicationWindow):
             self.last_deleted_index = None
 
         toast_msg = _("Note deleted")
+        cancelled_reminders = reminder_manager.cancel_for_file(file_path_obj)
+        if cancelled_reminders:
+            toast_msg = _("Note deleted — reminder deactivated")
         if file_path_obj.exists():
             try:
                 TRASH_DIR.mkdir(parents=True, exist_ok=True)

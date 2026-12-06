@@ -1,4 +1,5 @@
 import sys
+import gettext
 from pathlib import Path
 
 # Add src directory to sys.path for direct execution
@@ -13,6 +14,9 @@ Adw.init()
 from typing import cast
 from whisp.window import WhispWindow
 from whisp.editor import NoteEditor
+from whisp.reminders import reminder_manager
+
+_ = gettext.gettext
 
 IS_DEV_MODE = "--dev" in sys.argv
 
@@ -23,6 +27,20 @@ class WhispApp(Adw.Application):
 
     def do_startup(self):
         Adw.Application.do_startup(self)
+
+        open_note_action = Gio.SimpleAction.new("open-reminder-note", GLib.VariantType.new("s"))
+        open_note_action.connect("activate", self._on_open_reminder_note)
+        self.add_action(open_note_action)
+
+        snooze_action = Gio.SimpleAction.new("snooze-reminder", GLib.VariantType.new("s"))
+        snooze_action.connect("activate", self._on_snooze_reminder)
+        self.add_action(snooze_action)
+
+        reminder_manager.attach_app(self)
+        GLib.timeout_add(
+            500,
+            lambda: (reminder_manager.check_due_reminders(), reminder_manager.reschedule(), False)[-1],
+        )
   
         # Add local icon directory to search path for testing
         from pathlib import Path
@@ -177,9 +195,27 @@ class WhispApp(Adw.Application):
                 self.show_whats_new_on_start = False
                 GLib.idle_add(lambda: win.show_whats_new_dialog() or False)
 
+    def _on_open_reminder_note(self, _action, param):
+        path = param.get_string() if param else ""
+        if path and Path(path).exists():
+            self.do_open([Gio.File.new_for_path(path)], 1, "")
+        else:
+            self.activate()
+
+    def _on_snooze_reminder(self, _action, param):
+        rid = param.get_string() if param else ""
+        if not rid:
+            return
+        entry = reminder_manager.snooze_reminder(rid, minutes=15)
+        if entry:
+            windows = self.get_windows()
+            if windows and hasattr(windows[0], "toast_overlay"):
+                windows[0].toast_overlay.add_toast(Adw.Toast.new(_("Reminder snoozed for 15 minutes")))
+
     def do_shutdown(self):
         from whisp.stats import tracker
         tracker.save()
+        reminder_manager.save()
         Adw.Application.do_shutdown(self)
 
     def do_open(self, files, n_files, hint):

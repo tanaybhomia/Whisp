@@ -14,6 +14,7 @@ from whisp.config import config
 from whisp.highlighter import MarkdownHighlighter
 from whisp.text_search import body_match_offsets
 from whisp.stats import tracker
+from whisp.reminders import reminder_manager, parse_reminder_line, is_reminder_draft_line
 from whisp.editor_helpers import EditorListMixin, EditorExpansionsMixin, EditorPasteMixin, extract_text_from_image, HAS_OCR
 
 try:
@@ -62,6 +63,10 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
         )
 
         self.buffer = self.textview.get_buffer()
+        self.reminder_manager = reminder_manager
+        self._reminder_sync_timeout_id = 0
+        self._updating_reminder_strike = False
+        self.last_toast_message = None
         self.highlighter = MarkdownHighlighter(self.buffer, editor=self)
 
         self.load_file()
@@ -317,6 +322,8 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
     def on_buffer_changed(self, buffer):
         self.convert_markdown_checkboxes()
         self.auto_renumber_ordered_lists()
+        if not getattr(self, "_updating_reminder_strike", False):
+            self._schedule_reminder_sync()
         if self.save_timeout_id:
             GLib.source_remove(self.save_timeout_id)
         self.save_timeout_id = GLib.timeout_add(1000, self.save_file)
@@ -325,6 +332,85 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
             self.on_title_changed(self)
             
         self.check_autocomplete()
+
+    def is_reminder_line_active(self, line_text: str) -> bool:
+        return self.reminder_manager.is_line_active(self.file_path, line_text)
+
+    def _show_reminder_toast(self, message: str):
+        self.last_toast_message = message
+        win = getattr(self, "window", None)
+        if win is not None and hasattr(win, "toast_overlay"):
+            if getattr(win, "current_toast", None):
+                try:
+                    win.current_toast.dismiss()
+                except Exception:
+                    pass
+            toast = Adw.Toast.new(message)
+            win.current_toast = toast
+            win.toast_overlay.add_toast(toast)
+
+    def _schedule_reminder_sync(self):
+        if self._reminder_sync_timeout_id:
+            GLib.source_remove(self._reminder_sync_timeout_id)
+        self._reminder_sync_timeout_id = GLib.timeout_add(250, self._on_reminder_sync_timeout)
+
+    def _on_reminder_sync_timeout(self) -> bool:
+        self._reminder_sync_timeout_id = 0
+        self.sync_note_reminders()
+        return False
+
+    def sync_note_reminders(self, silent: bool = False) -> list[dict]:
+        if not self.reminder_manager.get_active_for_file(self.file_path):
+            return []
+        start, end = self.buffer.get_bounds()
+        lines = self.buffer.get_text(start, end, True).split("\n")
+        deactivated = self.reminder_manager.sync_note_lines(self.file_path, lines)
+        if deactivated:
+            self.highlighter.highlight()
+            if not silent:
+                count = len(deactivated)
+                msg = _("Reminder deactivated") if count == 1 else _("{n} reminders deactivated").format(n=count)
+                self._show_reminder_toast(msg)
+        return deactivated
+
+    def handle_reminder_return(self) -> bool:
+        insert_mark = self.buffer.get_insert()
+        cursor_iter = self.buffer.get_iter_at_mark(insert_mark)
+        line_num = cursor_iter.get_line()
+        line_text = self.get_line_text(line_num)
+
+        if not is_reminder_draft_line(line_text):
+            return False
+
+        parsed = parse_reminder_line(line_text)
+        if parsed is None:
+            self._show_reminder_toast(_("Add a time (e.g. at 6pm, tomorrow) to set reminder"))
+            return False
+
+        entry, status = self.reminder_manager.upsert_for_line(self.file_path, line_text)
+        if entry is None:
+            return False
+
+        if self.save_timeout_id:
+            GLib.source_remove(self.save_timeout_id)
+            self.save_timeout_id = 0
+        self.save_file()
+        self.highlighter.highlight()
+
+        if status == "updated":
+            msg = _("Reminder updated for {time}").format(time=parsed.formatted_due)
+        else:
+            msg = _("Reminder set for {time}").format(time=parsed.formatted_due)
+        self._show_reminder_toast(msg)
+
+        # Advance to end of the reminder line so Enter never splits an active reminder.
+        end_iter = cursor_iter.copy()
+        if not end_iter.ends_line():
+            end_iter.forward_to_line_end()
+        self.buffer.place_cursor(end_iter)
+        self.buffer.insert_at_cursor("\n")
+        self.textview.scroll_to_mark(self.buffer.get_insert(), 0.05, False, 0.0, 0.0)
+        return True
 
     def draw_dividers(self, area, cr, width, height):
         if not hasattr(self, 'highlighter'):
@@ -361,8 +447,18 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
                 break
                 
         word = self.buffer.get_text(word_start, cursor_iter, False)
-        
-        if word.startswith("::") and len(word) >= 2: # Show after typing at least "::"
+        line_start = cursor_iter.copy()
+        line_start.set_line_offset(0)
+        prefix_before_word = self.buffer.get_text(line_start, word_start, False)
+
+        is_col_cmd = word.startswith("::") and len(word) >= 2
+        is_at_cmd = (
+            word.startswith("@")
+            and not prefix_before_word.strip()
+            and "@remindme".startswith(word.lower())
+        )
+
+        if is_col_cmd or is_at_cmd:
             # Anchor the popup to the start of the word (the '::') so it doesn't jump as you type
             rect = self.textview.get_iter_location(word_start)
             win_x, win_y = self.textview.buffer_to_window_coords(Gtk.TextWindowType.WIDGET, rect.x, rect.y + rect.height)
@@ -430,7 +526,10 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
                 ("::remove_checked", _("Remove all checked items"))
             ]
             
-            matches = [s for s in suggestions if s[0].startswith(word.lower())]
+            if is_at_cmd:
+                matches = [("@remindme", _("Set a reminder (e.g. @remindme Take out trash at 6pm)"))]
+            else:
+                matches = [s for s in suggestions if s[0].startswith(word.lower())]
             if matches:
                 self.current_top_match = matches[0][0]
                 first_row = None
@@ -601,6 +700,8 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
                         
                 if self.handle_expansion("\n"):
                     return True
+                if self.handle_reminder_return():
+                    return True
                 if self.handle_paste_return():
                     return True
                 return self.handle_return()
@@ -622,7 +723,7 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
                         break
                 word = self.buffer.get_text(word_start, cursor_iter, False)
                 
-                if word != "::":
+                if word not in ("::", "@"):
                     self.apply_autocomplete(self.current_top_match, " ")
                     return True
                 else:

@@ -13,6 +13,7 @@ class MarkdownHighlighter:
         self.search_case_sensitive = False
         self.search_whole_word = False
         self.active_match_span = None
+        self.active_reminder_lines = set()
         self.create_tags()
         self.buffer.connect("changed", self.on_changed)
         self.buffer.connect("notify::cursor-position", self.on_cursor_moved)
@@ -39,6 +40,8 @@ class MarkdownHighlighter:
         self.tag_checkbox_icon = self.buffer.create_tag("checkbox_icon", weight=Pango.Weight.BOLD, foreground="#aaaaaa")
         self.tag_list_keyword = self.buffer.create_tag("list_keyword", foreground="#b48ead", weight=Pango.Weight.BOLD, pixels_below_lines=32)
         self.tag_paste_keyword = self.buffer.create_tag("paste_keyword", foreground="#b48ead", weight=Pango.Weight.BOLD, pixels_below_lines=32)
+        self.tag_reminder_keyword = self.buffer.create_tag("reminder_keyword", foreground="#10919e", weight=Pango.Weight.BOLD)
+        self.tag_reminder_set = self.buffer.create_tag("reminder_set", paragraph_background="rgba(16, 145, 158, 0.14)")
         
         # Link styling
         self.tag_link = self.buffer.create_tag("link", foreground="#81a1c1", underline=Pango.Underline.SINGLE)
@@ -332,6 +335,24 @@ class MarkdownHighlighter:
             end_iter = self.buffer.get_iter_at_offset(m.end())
             self.buffer.apply_tag(self.tag_comment, start_iter, end_iter)
 
+        # Apply @remindme keyword highlight and active-line tint
+        for m in re.finditer(r'^([ \t]*)(@remindme)\b([^\n]*)$', text, re.MULTILINE | re.IGNORECASE):
+            line_text = m.group(0)
+            kw_start = self.buffer.get_iter_at_offset(m.start(2))
+            kw_end = self.buffer.get_iter_at_offset(m.end(2))
+            self.buffer.apply_tag(self.tag_reminder_keyword, kw_start, kw_end)
+            if self._is_reminder_line_active(line_text):
+                line_start = self.buffer.get_iter_at_offset(m.start())
+                line_end = self.buffer.get_iter_at_offset(m.end())
+                self.buffer.apply_tag(self.tag_reminder_set, line_start, line_end)
+
         self.highlight_search()
 
+        return False
+
+    def _is_reminder_line_active(self, line_text: str) -> bool:
+        if line_text in self.active_reminder_lines:
+            return True
+        if self.editor and hasattr(self.editor, "is_reminder_line_active"):
+            return bool(self.editor.is_reminder_line_active(line_text))
         return False

@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+from typing import Any, cast
 import unittest
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src")))
@@ -31,12 +32,14 @@ class TestReminderParser(unittest.TestCase):
     def test_at6pm_merged_time_same_day(self):
         parsed = parse_reminder_line("@remindme Take out tash at6pm", now=self.now)
         self.assertIsNotNone(parsed)
+        assert parsed is not None
         self.assertEqual(parsed.task, "Take out tash")
         self.assertEqual(parsed.due_at, datetime(2026, 12, 6, 18, 0, 0))
 
     def test_tomorrow_defaults_to_9am(self):
         parsed = parse_reminder_line("@remindme Buy a lotree tomorrow", now=self.now)
         self.assertIsNotNone(parsed)
+        assert parsed is not None
         self.assertEqual(parsed.task, "Buy a lotree")
         self.assertEqual(parsed.due_at, datetime(2026, 12, 7, 9, 0, 0))
 
@@ -44,24 +47,28 @@ class TestReminderParser(unittest.TestCase):
         evening = datetime(2026, 12, 6, 19, 30, 0)
         parsed = parse_reminder_line("@remindme Take out trash at 6pm", now=evening)
         self.assertIsNotNone(parsed)
+        assert parsed is not None
         self.assertEqual(parsed.task, "Take out trash")
         self.assertEqual(parsed.due_at, datetime(2026, 12, 7, 18, 0, 0))
 
     def test_relative_duration(self):
         parsed = parse_reminder_line("@remindme Check tea in 20 mins", now=self.now)
         self.assertIsNotNone(parsed)
+        assert parsed is not None
         self.assertEqual(parsed.task, "Check tea")
         self.assertEqual(parsed.due_at, self.now + timedelta(minutes=20))
 
     def test_weekday_and_time(self):
         parsed = parse_reminder_line("@remindme Dentist next Wednesday at 2:30pm", now=self.now)
         self.assertIsNotNone(parsed)
+        assert parsed is not None
         self.assertEqual(parsed.task, "Dentist")
         self.assertEqual(parsed.due_at, datetime(2026, 12, 9, 14, 30, 0))
 
     def test_numbers_in_task_not_confused_for_time(self):
         parsed = parse_reminder_line("@remindme Buy 2 apples tomorrow", now=self.now)
         self.assertIsNotNone(parsed)
+        assert parsed is not None
         self.assertEqual(parsed.task, "Buy 2 apples")
         self.assertEqual(parsed.due_at, datetime(2026, 12, 7, 9, 0, 0))
 
@@ -95,6 +102,7 @@ class TestReminderManager(unittest.TestCase):
         entry, status = mgr.upsert_for_line(self.note_path, line, now=now)
         self.assertEqual(status, "created")
         self.assertIsNotNone(entry)
+        assert entry is not None
         self.assertTrue(mgr.is_line_active(self.note_path, line))
 
         fired = mgr.check_due_reminders(now=datetime(2026, 12, 6, 18, 0, 0))
@@ -117,6 +125,7 @@ class TestReminderManager(unittest.TestCase):
         )
         now = datetime(2026, 12, 6, 10, 0, 0)
         entry, _ = mgr.upsert_for_line(self.note_path, line, now=now)
+        assert entry is not None
         fired = mgr.check_due_reminders(now=datetime(2026, 12, 6, 18, 0, 0))
         self.assertEqual(fired, [])
         self.assertEqual(entry["status"], "active")
@@ -177,6 +186,8 @@ class TestEditorReminders(unittest.TestCase):
 
         handled = self.editor.handle_reminder_return()
         self.assertTrue(handled)
+        self.assertIsNotNone(self.editor.last_toast_message)
+        assert self.editor.last_toast_message is not None
         self.assertIn("Reminder set for", self.editor.last_toast_message)
         self.assertTrue(self.mgr.is_line_active(self.note_path, line))
 
@@ -211,11 +222,14 @@ class TestEditorReminders(unittest.TestCase):
 
     def test_enter_prompts_window_background_check(self):
         prompted = []
-        self.editor.window = type(
-            "FakeWin",
-            (),
-            {"prompt_background_for_reminders": lambda _s: prompted.append(True)},
-        )()
+        self.editor.window = cast(
+            Any,
+            type(
+                "FakeWin",
+                (),
+                {"prompt_background_for_reminders": lambda _s: prompted.append(True)},
+            )(),
+        )
         line = "@remindme Water plants tomorrow"
         self.editor.buffer.set_text(line)
         self.editor.buffer.place_cursor(self.editor.buffer.get_end_iter())
@@ -239,23 +253,25 @@ class TestReminderBackgroundDialog(unittest.TestCase):
     def test_skipped_when_background_already_enabled_or_prompted(self):
         config.set("run_in_background", True)
         config.set("reminder_bg_prompted", False)
-        self.assertIsNone(build_reminder_background_dialog(object()))
+        self.assertIsNone(build_reminder_background_dialog(cast(Any, object())))
 
         config.set("run_in_background", False)
         config.set("reminder_bg_prompted", True)
-        self.assertIsNone(build_reminder_background_dialog(object()))
+        self.assertIsNone(build_reminder_background_dialog(cast(Any, object())))
 
     def test_dialog_switch_enables_background_and_hide_on_close(self):
         config.set("run_in_background", False)
         config.set("reminder_bg_prompted", False)
         hide_calls = []
-        fake_win = type("FakeWin", (), {"set_hide_on_close": lambda _s, v: hide_calls.append(v)})()
+        fake_win = cast(Any, type("FakeWin", (), {"set_hide_on_close": lambda _s, v: hide_calls.append(v)})())
 
         dialog = build_reminder_background_dialog(fake_win)
         self.assertIsNotNone(dialog)
-        self.assertFalse(dialog._bg_switch.get_active())
+        assert dialog is not None
+        bg_switch = cast(Any, dialog)._bg_switch
+        self.assertFalse(bg_switch.get_active())
 
-        dialog._bg_switch.set_active(True)
+        bg_switch.set_active(True)
         self.assertTrue(config.get("run_in_background"))
         self.assertEqual(hide_calls, [True])
 
@@ -336,17 +352,23 @@ class TestReminderEndToEndLoop(unittest.TestCase):
 
         # Force due time to 1s ahead and wait for real GLib timer callback
         rid = self.mgr.get_active_for_file(self.note_path)[0]["id"]
-        self.mgr.get_by_id(rid)["due_at"] = (datetime.now() + timedelta(seconds=1)).isoformat(timespec="seconds")
+        entry = self.mgr.get_by_id(rid)
+        assert entry is not None
+        entry["due_at"] = (datetime.now() + timedelta(seconds=1)).isoformat(timespec="seconds")
         self.mgr.reschedule()
 
         fired_ok = self._run_loop_until(lambda: len(self.notified) == 1, timeout_ms=3000)
         self.assertTrue(fired_ok, "Scheduled GLib timer should fire due reminder")
-        self.assertEqual(self.mgr.get_by_id(rid)["status"], "completed")
+        entry = self.mgr.get_by_id(rid)
+        assert entry is not None
+        self.assertEqual(entry["status"], "completed")
         self.assertIn(f"~~{line}~~", self.editor.buffer.get_text(*self.editor.buffer.get_bounds(), True))
 
         # 2. Snoozing un-strikes line and restores active tint
         self.mgr.snooze_reminder(rid, minutes=15)
-        self.assertEqual(self.mgr.get_by_id(rid)["status"], "active")
+        entry = self.mgr.get_by_id(rid)
+        assert entry is not None
+        self.assertEqual(entry["status"], "active")
         self.assertNotIn(f"~~{line}~~", self.editor.buffer.get_text(*self.editor.buffer.get_bounds(), True))
         self.assertTrue(self.editor.buffer.get_start_iter().has_tag(self.editor.highlighter.tag_reminder_set))
 

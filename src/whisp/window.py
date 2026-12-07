@@ -226,20 +226,21 @@ class WhispWindow(Adw.ApplicationWindow):
         editor_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
         # Delete Note Button
         self.del_btn = Gtk.Button(icon_name="user-trash-symbolic")
+        self.del_btn.set_tooltip_text(_("Delete Note"))
         self.del_btn.set_action_name("win.delete-note")
         self.del_btn.add_css_class("destructive-action")
         editor_box.append(self.del_btn)
 
         # WYSIWYG Toggle Button
         self.wysiwyg_btn = Gtk.ToggleButton(icon_name="view-reveal-symbolic")
-        self.wysiwyg_btn.set_tooltip_text("Toggle Live Formatting")
+        self.wysiwyg_btn.set_tooltip_text(_("Toggle Live Formatting"))
         self.wysiwyg_btn.set_active(config.get("wysiwyg_mode", False))
         self.wysiwyg_btn.connect("toggled", self.on_wysiwyg_toggled)
         editor_box.append(self.wysiwyg_btn)
 
         # Pin Note Button
         self.pin_btn = Gtk.ToggleButton(icon_name="io.github.tanaybhomia.Whisp-pin-symbolic")
-        self.pin_btn.set_tooltip_text("Pin Note")
+        self.pin_btn.set_tooltip_text(_("Pin Note"))
         self.pin_btn.connect("toggled", self.on_pin_note_toggled)
         editor_box.append(self.pin_btn)
         self.header_start_stack.add_named(editor_box, "editor")

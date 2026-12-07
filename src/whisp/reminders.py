@@ -533,6 +533,9 @@ class ReminderManager:
         fp = _norm_path(file_path)
         return [r for r in self.reminders if r.get("status") == "active" and _norm_path(r.get("file_path", "")) == fp]
 
+    def has_active_reminders(self) -> bool:
+        return any(r.get("status") == "active" for r in self.reminders)
+
     def get_by_id(self, reminder_id: str) -> dict | None:
         for r in self.reminders:
             if r.get("id") == reminder_id:

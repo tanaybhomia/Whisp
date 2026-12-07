@@ -5,6 +5,8 @@ from whisp.dialogs.preferences import (
     show_preferences_dialog,
     build_reminder_background_dialog,
     maybe_prompt_background_for_reminders,
+    build_reminder_close_dialog,
+    prompt_background_before_close,
 )
 from whisp.dialogs.shortcuts import show_shortcuts_dialog
 from whisp.dialogs.about import show_about_dialog, open_donate_url, get_latest_release_info, get_dynamic_version
@@ -17,6 +19,8 @@ __all__ = [
     "show_preferences_dialog",
     "build_reminder_background_dialog",
     "maybe_prompt_background_for_reminders",
+    "build_reminder_close_dialog",
+    "prompt_background_before_close",
     "show_shortcuts_dialog",
     "show_about_dialog",
     "open_donate_url",

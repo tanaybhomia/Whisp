@@ -15,7 +15,12 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk
 
 from whisp.config import config
-from whisp.dialogs import build_reminder_background_dialog
+from whisp.dialogs import (
+    PreferencesDialog,
+    build_reminder_background_dialog,
+    build_reminder_close_dialog,
+    maybe_prompt_background_for_reminders,
+)
 from whisp.editor import NoteEditor
 from whisp.reminders import (
     ReminderManager,
@@ -274,6 +279,88 @@ class TestReminderBackgroundDialog(unittest.TestCase):
         bg_switch.set_active(True)
         self.assertTrue(config.get("run_in_background"))
         self.assertEqual(hide_calls, [True])
+
+    def test_reprompts_after_disabling_background_in_preferences(self):
+        config.set("run_in_background", False)
+        config.set("reminder_bg_prompted", False)
+        fake_win = cast(Any, type("FakeWin", (), {"set_hide_on_close": lambda *_a: None})())
+
+        dialog = maybe_prompt_background_for_reminders(fake_win)
+        self.assertIsNotNone(dialog)
+        assert dialog is not None
+        cast(Any, dialog)._bg_switch.set_active(True)
+        self.assertTrue(config.get("run_in_background"))
+        self.assertIsNone(build_reminder_background_dialog(fake_win))
+
+        # User later disables Keep Running in Background from Preferences.
+        prefs = PreferencesDialog(fake_win)
+        prefs.bg_switch.set_active(False)
+        self.assertFalse(config.get("run_in_background"))
+        self.assertFalse(config.get("reminder_bg_prompted"))
+
+        # Next reminder should show the prompt dialog again.
+        self.assertIsNotNone(build_reminder_background_dialog(fake_win))
+
+    def test_close_guard_dialog_toggles_button_and_hides_or_closes(self):
+        config.set("run_in_background", False)
+        config.set("reminder_bg_prompted", False)
+
+        events = []
+        fake_win = cast(
+            Any,
+            type(
+                "FakeWin",
+                (),
+                {
+                    "set_hide_on_close": lambda _s, v: events.append(("hide_on_close", v)),
+                    "hide": lambda _s: events.append(("hide",)),
+                    "close": lambda _s: events.append(("close",)),
+                },
+            )(),
+        )
+
+        dlg = build_reminder_close_dialog(fake_win)
+        self.assertIsNotNone(dlg)
+        assert dlg is not None
+        self.assertEqual(dlg.get_response_label("confirm"), "Quit Anyway")
+
+        # Toggling background ON updates the action label and hides on confirm.
+        cast(Any, dlg)._bg_switch.set_active(True)
+        self.assertEqual(dlg.get_response_label("confirm"), "Hide to Background")
+        dlg.emit("response", "confirm")
+        self.assertIn(("hide",), events)
+
+        # When background mode is already ON, close guard is not needed.
+        self.assertIsNone(build_reminder_close_dialog(fake_win))
+
+        # When background mode is OFF and user confirms quit anyway, close proceeds.
+        events.clear()
+        config.set("run_in_background", False)
+        dlg2 = build_reminder_close_dialog(fake_win)
+        assert dlg2 is not None
+        dlg2.emit("response", "confirm")
+        self.assertTrue(getattr(fake_win, "_confirm_close_without_bg", False))
+        self.assertIn(("close",), events)
+
+    def test_window_on_close_request_blocks_when_active_reminders_without_background(self):
+        from whisp.reminders import reminder_manager
+        from whisp.window import WhispWindow
+        from unittest.mock import patch
+
+        config.set("run_in_background", False)
+        orig_reminders = list(reminder_manager.reminders)
+        try:
+            win = WhispWindow()
+            reminder_manager.reminders = [{"id": "t1", "status": "active", "file_path": "/tmp/x.md", "raw_line": "@remindme x at 9pm"}]
+            self.assertTrue(reminder_manager.has_active_reminders())
+            with patch("whisp.window.prompt_background_before_close", return_value=object()) as mock_prompt:
+                blocked = win.on_close_request(win)
+                self.assertTrue(blocked)
+                mock_prompt.assert_called_once_with(win)
+            win.destroy()
+        finally:
+            reminder_manager.reminders = orig_reminders
+            reminder_manager._rebuild_active_index()
 
 
 class TestReminderEndToEndLoop(unittest.TestCase):

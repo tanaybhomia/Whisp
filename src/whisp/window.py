@@ -24,6 +24,7 @@ from whisp.dialogs import (
     get_dynamic_version,
     export_note,
     maybe_prompt_background_for_reminders,
+    prompt_background_before_close,
 )
 
 if TYPE_CHECKING:
@@ -56,8 +57,12 @@ class WhispWindow(Adw.ApplicationWindow):
         self.connect("close-request", self.on_close_request)
         self.connect("notify::is-active", self.on_window_active_changed)
         
+        self._confirm_close_without_bg = False
         if config.get("run_in_background", False):
             self.set_hide_on_close(True)
+        elif config.get("reminder_bg_prompted", False):
+            # Never leave a previous session's dismissal blocking prompts while background mode is off.
+            config.set("reminder_bg_prompted", False)
         
         # Font and Theme styling
         self.css_provider = Gtk.CssProvider()
@@ -1217,6 +1222,15 @@ class WhispWindow(Adw.ApplicationWindow):
             editor = cast(NoteEditor, self.carousel.get_nth_page(current_page_idx))
             config.set("last_active_note", str(editor.file_path))
             
+        if (
+            not config.get("run_in_background", False)
+            and reminder_manager.has_active_reminders()
+            and not getattr(self, "_confirm_close_without_bg", False)
+        ):
+            if prompt_background_before_close(self) is not None:
+                return True
+
+        self._confirm_close_without_bg = False
         if not config.get("run_in_background", False):
             app = cast("WhispApp | None", self.get_application())
             if app:

@@ -83,6 +83,30 @@ class TestReminderParser(unittest.TestCase):
     def test_completed_strikethrough_ignored(self):
         self.assertIsNone(parse_reminder_line("~~@remindme Buy milk tomorrow~~", now=self.now))
 
+    def test_day_after_tomorrow_and_typos_with_line_spans(self):
+        line1 = "@remindme Work day after tomorrow"
+        parsed1 = parse_reminder_line(line1, now=self.now)
+        self.assertIsNotNone(parsed1)
+        assert parsed1 is not None
+        self.assertEqual(parsed1.task, "Work")
+        self.assertEqual(parsed1.due_at, datetime(2026, 12, 8, 9, 0, 0))
+        self.assertEqual([line1[s:e] for s, e in parsed1.line_spans], ["day after tomorrow"])
+
+        line2 = "@remindme Work day after tomrrow"
+        parsed2 = parse_reminder_line(line2, now=self.now)
+        self.assertIsNotNone(parsed2)
+        assert parsed2 is not None
+        self.assertEqual(parsed2.task, "Work")
+        self.assertEqual(parsed2.due_at, datetime(2026, 12, 8, 9, 0, 0))
+        self.assertEqual([line2[s:e] for s, e in parsed2.line_spans], ["day after tomrrow"])
+
+        line3 = "@remindme Buy milk tomorow 5pm"
+        parsed3 = parse_reminder_line(line3, now=self.now)
+        self.assertIsNotNone(parsed3)
+        assert parsed3 is not None
+        self.assertEqual(parsed3.task, "Buy milk")
+        self.assertEqual(parsed3.due_at, datetime(2026, 12, 7, 17, 0, 0))
+
 
 class TestReminderManager(unittest.TestCase):
     def setUp(self):
@@ -185,6 +209,18 @@ class TestEditorReminders(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_enter_sets_reminder_tints_line_and_deleting_disables(self):
+        # Draft line gets draft keyword + subtle underline on recognized time span, no pill overlay
+        draft = "@remindme Buy milk tomorrow"
+        self.editor.buffer.set_text(draft)
+        self.editor.highlighter.highlight()
+        draft_start = self.editor.buffer.get_start_iter()
+        self.assertTrue(draft_start.has_tag(self.editor.highlighter.tag_reminder_draft))
+        self.assertFalse(draft_start.has_tag(self.editor.highlighter.tag_reminder_set))
+        draft_time_iter = self.editor.buffer.get_iter_at_offset(draft.index("tomorrow"))
+        self.assertTrue(draft_time_iter.has_tag(self.editor.highlighter.tag_reminder_time_draft))
+        self.assertEqual(self.editor.highlighter.reminder_overlays, [])
+
+        # Setting the reminder activates @remindme pill + inline accent time span
         line = "@remindme Buy a lotree tomorrow"
         self.editor.buffer.set_text(line)
         self.editor.buffer.place_cursor(self.editor.buffer.get_end_iter())
@@ -196,10 +232,29 @@ class TestEditorReminders(unittest.TestCase):
         self.assertIn("Reminder set for", self.editor.last_toast_message)
         self.assertTrue(self.mgr.is_line_active(self.note_path, line))
 
-        # Tint tag must be applied across the reminder line
+        # Active line has semantic tag, accent keyword tag, space gap tag for icon, inline time tag, and overlay
         line_start = self.editor.buffer.get_start_iter()
         self.assertTrue(line_start.has_tag(self.editor.highlighter.tag_reminder_set))
         self.assertTrue(line_start.has_tag(self.editor.highlighter.tag_reminder_keyword))
+        space_iter = self.editor.buffer.get_iter_at_offset(9)
+        self.assertTrue(space_iter.has_tag(self.editor.highlighter.tag_reminder_icon_gap))
+        time_iter = self.editor.buffer.get_iter_at_offset(line.index("tomorrow"))
+        self.assertTrue(time_iter.has_tag(self.editor.highlighter.tag_reminder_time))
+        self.assertEqual(self.editor.highlighter.reminder_overlays, [(0, 9, True)])
+
+        # Hover tooltip exposes resolved trigger time cleanly without right-hand badge clutter
+        tip_texts = []
+        fake_tip = type("FakeTip", (), {"set_text": lambda _s, txt: tip_texts.append(txt)})()
+        self.editor.buffer.place_cursor(line_start)
+        self.assertTrue(self.editor.on_query_reminder_tooltip(self.editor.textview, 0, 0, True, fake_tip))
+        self.assertEqual(len(tip_texts), 1)
+        self.assertIn("Reminder:", tip_texts[0])
+
+        # Verify Cairo overlay draw runs cleanly without error
+        import cairo
+        surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 420, 200)
+        cr = cairo.Context(surface)
+        self.editor.draw_dividers(self.editor.divider_layer, cr, 420, 200)
 
         # Deleting the line deactivates the reminder and triggers deactivation toast
         self.editor.buffer.set_text("")

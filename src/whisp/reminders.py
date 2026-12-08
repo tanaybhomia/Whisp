@@ -79,8 +79,8 @@ _RE_DURATION = re.compile(
     re.IGNORECASE,
 )
 
-_RE_DAY_AFTER_TOMORROW = re.compile(r"\b(?:the\s+)?day\s+after\s+tomorrow\b", re.IGNORECASE)
-_RE_TOMORROW = re.compile(r"\b(?:tomorrow|tmr|tmrw)\b", re.IGNORECASE)
+_RE_DAY_AFTER_TOMORROW = re.compile(r"\b(?:(?:the\s+)?day\s+)?after\s+(?:tom+o?r+o+w|tmrw?)\b", re.IGNORECASE)
+_RE_TOMORROW = re.compile(r"\b(?:tom+o?r+o+w|tmrw?)\b", re.IGNORECASE)
 _RE_TODAY = re.compile(r"\btoday\b", re.IGNORECASE)
 _RE_WEEKDAY = re.compile(
     rf"(?:\b(on|this|next)\s+)?\b({_WEEKDAY_NAMES_PAT})\b",
@@ -117,6 +117,7 @@ class ParsedReminder:
     due_at: datetime
     matched_spans: list[tuple[int, int]]
     formatted_due: str
+    line_spans: list[tuple[int, int]] = ()  # type: ignore[assignment]
 
 
 def is_reminder_draft_line(line: str) -> bool:
@@ -222,9 +223,21 @@ def parse_reminder_line(line: str, now: datetime | None = None) -> ParsedReminde
     if not m_line:
         return None
 
-    body = m_line.group(1).strip()
+    raw_body = m_line.group(1)
+    leading_trim = len(raw_body) - len(raw_body.lstrip())
+    body_start = m_line.start(1) + leading_trim
+    body = raw_body.strip()
     if not body:
         return None
+
+    def _make_result(task_text: str, due_dt: datetime, spans: list[tuple[int, int]]) -> ParsedReminder:
+        return ParsedReminder(
+            task=task_text,
+            due_at=due_dt,
+            matched_spans=spans,
+            formatted_due=format_due_datetime(due_dt, ref),
+            line_spans=[(body_start + s, body_start + e) for s, e in spans],
+        )
 
     ref = (now or datetime.now()).replace(microsecond=0)
     used_spans: list[tuple[int, int]] = []
@@ -234,8 +247,7 @@ def parse_reminder_line(line: str, now: datetime | None = None) -> ParsedReminde
     if m_half:
         used_spans.append(m_half.span())
         due = (ref + timedelta(minutes=30)).replace(second=0)
-        task = _clean_task_text(body, used_spans)
-        return ParsedReminder(task=task, due_at=due, matched_spans=used_spans, formatted_due=format_due_datetime(due, ref))
+        return _make_result(_clean_task_text(body, used_spans), due, used_spans)
 
     m_a = _RE_A_UNIT.search(body)
     if m_a:
@@ -244,8 +256,7 @@ def parse_reminder_line(line: str, now: datetime | None = None) -> ParsedReminde
         due = ref + timedelta(seconds=unit_sec)
         if unit_sec >= 60:
             due = due.replace(second=0)
-        task = _clean_task_text(body, used_spans)
-        return ParsedReminder(task=task, due_at=due, matched_spans=used_spans, formatted_due=format_due_datetime(due, ref))
+        return _make_result(_clean_task_text(body, used_spans), due, used_spans)
 
     m_dur = _RE_DURATION.search(body)
     if m_dur:
@@ -257,8 +268,7 @@ def parse_reminder_line(line: str, now: datetime | None = None) -> ParsedReminde
             due = ref + timedelta(seconds=round(total_seconds))
             if total_seconds >= 60:
                 due = due.replace(second=0)
-            task = _clean_task_text(body, used_spans)
-            return ParsedReminder(task=task, due_at=due, matched_spans=used_spans, formatted_due=format_due_datetime(due, ref))
+            return _make_result(_clean_task_text(body, used_spans), due, used_spans)
 
     # 2. Extract date cue (optional)
     target_date = None
@@ -440,13 +450,7 @@ def parse_reminder_line(line: str, now: datetime | None = None) -> ParsedReminde
                 elif due <= ref and _RE_WEEKDAY.search(body):
                     due = due + timedelta(days=7)
 
-    task = _clean_task_text(body, used_spans)
-    return ParsedReminder(
-        task=task,
-        due_at=due,
-        matched_spans=used_spans,
-        formatted_due=format_due_datetime(due, ref),
-    )
+    return _make_result(_clean_task_text(body, used_spans), due, used_spans)
 
 
 def _norm_path(file_path: str | Path) -> str:
@@ -532,6 +536,21 @@ class ReminderManager:
     def get_active_for_file(self, file_path: str | Path) -> list[dict]:
         fp = _norm_path(file_path)
         return [r for r in self.reminders if r.get("status") == "active" and _norm_path(r.get("file_path", "")) == fp]
+
+    def get_active_for_line(self, file_path: str | Path | None, line_text: str) -> dict | None:
+        if not file_path or not line_text or line_text.lstrip().startswith("~~"):
+            return None
+        fp = _norm_path(file_path)
+        if line_text not in self._active_index.get(fp, set()):
+            return None
+        for r in self.reminders:
+            if (
+                r.get("status") == "active"
+                and _norm_path(r.get("file_path", "")) == fp
+                and r.get("raw_line") == line_text
+            ):
+                return r
+        return None
 
     def has_active_reminders(self) -> bool:
         return any(r.get("status") == "active" for r in self.reminders)

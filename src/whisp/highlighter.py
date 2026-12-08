@@ -1,7 +1,25 @@
 import re
-from gi.repository import GLib, Pango
+from gi.repository import Adw, Gdk, GLib, Pango
 from whisp.config import config
+from whisp.reminders import parse_reminder_line
 from whisp.text_search import compile_find_pattern
+
+
+def get_system_accent_colors():
+    """Return ``(pill_rgba, text_rgba)`` matching the user's GNOME/Libadwaita accent color."""
+    fallback = Gdk.RGBA()
+    fallback.parse("#3584e4")
+    try:
+        sm = Adw.StyleManager.get_default()
+        is_dark = bool(sm.get_dark())
+        pill_rgba = sm.get_accent_color_rgba() if hasattr(sm, "get_accent_color_rgba") else fallback
+        if hasattr(sm, "get_accent_color"):
+            text_rgba = sm.get_accent_color().to_standalone_rgba(is_dark)
+        else:
+            text_rgba = pill_rgba
+        return pill_rgba, text_rgba
+    except Exception:
+        return fallback, fallback
 
 class MarkdownHighlighter:
     def __init__(self, buffer, textview=None, editor=None):
@@ -14,6 +32,7 @@ class MarkdownHighlighter:
         self.search_whole_word = False
         self.active_match_span = None
         self.active_reminder_lines = set()
+        self.reminder_overlays = []
         self.create_tags()
         self.buffer.connect("changed", self.on_changed)
         self.buffer.connect("notify::cursor-position", self.on_cursor_moved)
@@ -40,8 +59,19 @@ class MarkdownHighlighter:
         self.tag_checkbox_icon = self.buffer.create_tag("checkbox_icon", weight=Pango.Weight.BOLD, foreground="#aaaaaa")
         self.tag_list_keyword = self.buffer.create_tag("list_keyword", foreground="#b48ead", weight=Pango.Weight.BOLD, pixels_below_lines=32)
         self.tag_paste_keyword = self.buffer.create_tag("paste_keyword", foreground="#b48ead", weight=Pango.Weight.BOLD, pixels_below_lines=32)
-        self.tag_reminder_keyword = self.buffer.create_tag("reminder_keyword", foreground="#10919e", weight=Pango.Weight.BOLD)
-        self.tag_reminder_set = self.buffer.create_tag("reminder_set", paragraph_background="rgba(16, 145, 158, 0.14)")
+        self.tag_reminder_draft = self.buffer.create_tag("reminder_draft", foreground="#888888", weight=Pango.Weight.SEMIBOLD)
+        self.tag_reminder_keyword = self.buffer.create_tag("reminder_keyword", weight=Pango.Weight.BOLD)
+        self.tag_reminder_icon_gap = self.buffer.create_tag("reminder_icon_gap", letter_spacing=25 * Pango.SCALE)
+        self.tag_reminder_time = self.buffer.create_tag("reminder_time")
+        self.tag_reminder_time_draft = self.buffer.create_tag("reminder_time_draft", underline=Pango.Underline.SINGLE)
+        self.tag_reminder_set = self.buffer.create_tag("reminder_set")
+        self.tag_reminder_completed = self.buffer.create_tag("reminder_completed", strikethrough=True, foreground="#888888")
+        self.update_accent_colors()
+
+    def update_accent_colors(self):
+        _, text_rgba = get_system_accent_colors()
+        self.tag_reminder_keyword.set_property("foreground-rgba", text_rgba)
+        self.tag_reminder_time.set_property("foreground-rgba", text_rgba)
         
         # Link styling
         self.tag_link = self.buffer.create_tag("link", foreground="#81a1c1", underline=Pango.Underline.SINGLE)
@@ -260,10 +290,12 @@ class MarkdownHighlighter:
                 apply_invisible(m, 1, outer_match=m)
                 apply_invisible(m, 3, outer_match=m)
             
-        # Apply strikethrough (~~text~~)
+        # Apply strikethrough (~~text~~), muting completed @remindme lines like checked tasks
         for m in re.finditer(r'(~~)(.*?)(~~)', text):
             start_iter = self.buffer.get_iter_at_offset(m.start())
             end_iter = self.buffer.get_iter_at_offset(m.end())
+            if m.group(2).lstrip().lower().startswith("@remindme"):
+                self.buffer.apply_tag(self.tag_reminder_completed, start_iter, end_iter)
             self.buffer.apply_tag(self.tag_strikethrough, start_iter, end_iter)
             if wysiwyg:
                 apply_invisible(m, 1)
@@ -335,24 +367,53 @@ class MarkdownHighlighter:
             end_iter = self.buffer.get_iter_at_offset(m.end())
             self.buffer.apply_tag(self.tag_comment, start_iter, end_iter)
 
-        # Apply @remindme keyword highlight and active-line tint
+        # Apply @remindme keyword highlight, inline time span highlight, and pill overlay offsets
+        self.reminder_overlays = []
         for m in re.finditer(r'^([ \t]*)(@remindme)\b([^\n]*)$', text, re.MULTILINE | re.IGNORECASE):
             line_text = m.group(0)
             kw_start = self.buffer.get_iter_at_offset(m.start(2))
             kw_end = self.buffer.get_iter_at_offset(m.end(2))
-            self.buffer.apply_tag(self.tag_reminder_keyword, kw_start, kw_end)
-            if self._is_reminder_line_active(line_text):
+            parsed = parse_reminder_line(line_text)
+            entry = self._get_active_reminder_entry(line_text)
+            if entry is not None:
+                self.buffer.apply_tag(self.tag_reminder_keyword, kw_start, kw_end)
                 line_start = self.buffer.get_iter_at_offset(m.start())
                 line_end = self.buffer.get_iter_at_offset(m.end())
                 self.buffer.apply_tag(self.tag_reminder_set, line_start, line_end)
+                if parsed is not None:
+                    for ls, le in parsed.line_spans:
+                        ts = self.buffer.get_iter_at_offset(m.start() + ls)
+                        te = self.buffer.get_iter_at_offset(m.start() + le)
+                        self.buffer.apply_tag(self.tag_reminder_time, ts, te)
+                has_icon_gap = m.end(2) < len(text) and text[m.end(2)] == " "
+                if has_icon_gap:
+                    sp_start = self.buffer.get_iter_at_offset(m.end(2))
+                    sp_end = self.buffer.get_iter_at_offset(m.end(2) + 1)
+                    self.buffer.apply_tag(self.tag_reminder_icon_gap, sp_start, sp_end)
+                self.reminder_overlays.append((m.start(2), m.end(2), has_icon_gap))
+            else:
+                self.buffer.apply_tag(self.tag_reminder_draft, kw_start, kw_end)
+                if parsed is not None:
+                    for ls, le in parsed.line_spans:
+                        ts = self.buffer.get_iter_at_offset(m.start() + ls)
+                        te = self.buffer.get_iter_at_offset(m.start() + le)
+                        self.buffer.apply_tag(self.tag_reminder_time_draft, ts, te)
+
+        if self.editor and hasattr(self.editor, 'divider_layer'):
+            self.editor.divider_layer.queue_draw()
 
         self.highlight_search()
 
         return False
 
-    def _is_reminder_line_active(self, line_text: str) -> bool:
+    def _get_active_reminder_entry(self, line_text: str):
         if line_text in self.active_reminder_lines:
-            return True
+            return {}
+        if self.editor and hasattr(self.editor, "get_active_reminder_for_line"):
+            return self.editor.get_active_reminder_for_line(line_text)
         if self.editor and hasattr(self.editor, "is_reminder_line_active"):
-            return bool(self.editor.is_reminder_line_active(line_text))
-        return False
+            return {} if self.editor.is_reminder_line_active(line_text) else None
+        return None
+
+    def _is_reminder_line_active(self, line_text: str) -> bool:
+        return self._get_active_reminder_entry(line_text) is not None

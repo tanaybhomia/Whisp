@@ -114,3 +114,19 @@ def body_excerpt(content, max_len=120):
     if len(text) > max_len:
         text = text[:max_len].rstrip() + "…"
     return text
+
+
+def sort_paths_with_order(files_list, custom_order, mtime_fn):
+    """Sort paths in-place by explicit filename order first, then ascending mtime/name."""
+    if custom_order and isinstance(custom_order, list):
+        order_dict = {name: idx for idx, name in enumerate(custom_order)}
+        files_list.sort(
+            key=lambda f: (
+                0 if f.name in order_dict else 1,
+                order_dict.get(f.name, 0),
+                mtime_fn(f),
+                f.name,
+            )
+        )
+    else:
+        files_list.sort(key=lambda f: (mtime_fn(f), f.name))

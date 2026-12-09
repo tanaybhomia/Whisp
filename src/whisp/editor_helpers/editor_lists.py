@@ -204,33 +204,50 @@ class EditorListMixin:
     def handle_tab(self):
         insert_mark = self.buffer.get_insert()
         cursor_iter = self.buffer.get_iter_at_mark(insert_mark)
+        cursor_offset = cursor_iter.get_line_offset()
         line_start = cursor_iter.copy()
         line_start.set_line_offset(0)
-        
-        # Get current line text to find its indent
+
         line_end = cursor_iter.copy()
-        line_end.forward_to_line_end()
+        if not line_end.ends_line():
+            line_end.forward_to_line_end()
         current_text = self.buffer.get_text(line_start, line_end, False)
-        m_curr = re.match(r'^(\s*)', current_text)
-        curr_indent_len = len(m_curr.group(1)) if m_curr else 0
-        
-        # Check previous line
-        prev_line_iter = line_start.copy()
-        if not prev_line_iter.backward_line():
-            return True # First line, no indentation allowed
-            
-        prev_line_end = prev_line_iter.copy()
-        prev_line_end.forward_to_line_end()
-        prev_text = self.buffer.get_text(prev_line_iter, prev_line_end, False)
-        
-        m_prev = re.match(r'^(\s*)', prev_text)
-        prev_indent_len = len(m_prev.group(1)) if m_prev else 0
-        
-        if curr_indent_len >= prev_indent_len + 4:
-            return True # Already indented 1 level deeper than the previous line
-            
+
+        is_at_line_start = cursor_offset == 0
+        is_empty_list_prefix = (
+            bool(re.match(r'^(\s*)(?:[-*+]|\d+\.|[☐☑])\s+$', current_text))
+            and cursor_offset == len(current_text)
+        )
+
+        # Anywhere outside line start (or an empty list prefix), insert 4 spaces at cursor.
+        if not is_at_line_start and not is_empty_list_prefix:
+            if self.buffer.get_has_selection():
+                self.buffer.delete_selection(True, True)
+            self.buffer.insert_at_cursor("    ")
+            return True
+
+        is_list_item = bool(re.match(r'^(\s*)(?:[-*+]|\d+\.|[☐☑])(?:\s+|$)', current_text))
+        if is_list_item:
+            m_curr = re.match(r'^(\s*)', current_text)
+            curr_indent_len = len(m_curr.group(1)) if m_curr else 0
+
+            prev_line_iter = line_start.copy()
+            if not prev_line_iter.backward_line():
+                return True  # First list item cannot indent deeper than parent
+
+            prev_line_end = prev_line_iter.copy()
+            if not prev_line_end.ends_line():
+                prev_line_end.forward_to_line_end()
+            prev_text = self.buffer.get_text(prev_line_iter, prev_line_end, False)
+
+            m_prev = re.match(r'^(\s*)', prev_text)
+            prev_indent_len = len(m_prev.group(1)) if m_prev else 0
+            if curr_indent_len >= prev_indent_len + 4:
+                return True
+
         self.buffer.insert(line_start, "    ")
-        self.recalculate_list_number(line_start)
+        if is_list_item:
+            self.recalculate_list_number(line_start)
         return True
 
     def handle_shift_tab(self):

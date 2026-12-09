@@ -1,9 +1,12 @@
+from datetime import datetime
+import math
 import re
 import uuid
 import gettext
 import locale
 from pathlib import Path
-from gi.repository import Gtk, GLib, Gdk, Adw
+import weakref
+from gi.repository import Gtk, GLib, Gdk, Adw, Graphene, Pango
 import threading
 
 from typing import TYPE_CHECKING
@@ -11,9 +14,15 @@ if TYPE_CHECKING:
     from whisp.window import WhispWindow
 
 from whisp.config import config
-from whisp.highlighter import MarkdownHighlighter
+from whisp.highlighter import MarkdownHighlighter, get_system_accent_colors
 from whisp.text_search import body_match_offsets
 from whisp.stats import tracker
+from whisp.reminders import (
+    reminder_manager,
+    parse_reminder_line,
+    is_reminder_draft_line,
+    format_due_datetime,
+)
 from whisp.editor_helpers import EditorListMixin, EditorExpansionsMixin, EditorPasteMixin, extract_text_from_image, HAS_OCR
 
 try:
@@ -51,6 +60,8 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
         self.textview.set_top_margin(32)
         self.textview.set_bottom_margin(60) # Modest overscroll padding
         self.textview.add_css_class(f"paper-{config.get('paper_theme', 'blank')}")
+        self.textview.set_has_tooltip(True)
+        self.textview.connect("query-tooltip", self.on_query_reminder_tooltip)
         self.scrolled.set_child(self.textview)
 
         self.divider_layer = Gtk.DrawingArea()
@@ -62,7 +73,12 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
         )
 
         self.buffer = self.textview.get_buffer()
+        self.reminder_manager = reminder_manager
+        self._reminder_sync_timeout_id = 0
+        self._updating_reminder_strike = False
+        self.last_toast_message = None
         self.highlighter = MarkdownHighlighter(self.buffer, editor=self)
+        self._connect_style_manager()
 
         self.load_file()
 
@@ -314,17 +330,199 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
             self.textview.set_cursor(None)
             self.is_pointer_cursor = False
 
+    def on_query_reminder_tooltip(self, _widget, x, y, keyboard_mode, tooltip):
+        if keyboard_mode:
+            cursor_iter = self.buffer.get_iter_at_mark(self.buffer.get_insert())
+        else:
+            bx, by = self.textview.window_to_buffer_coords(Gtk.TextWindowType.WIDGET, int(x), int(y))
+            ok, cursor_iter = self.textview.get_iter_at_location(bx, by)
+            if not ok:
+                return False
+        line_text = self.get_line_text(cursor_iter.get_line())
+        entry = self.get_active_reminder_for_line(line_text)
+        if not isinstance(entry, dict) or not entry.get("due_at"):
+            return False
+        try:
+            due_str = format_due_datetime(datetime.fromisoformat(entry["due_at"]))
+        except Exception:
+            return False
+        tooltip.set_text(_("Reminder: {due}").format(due=due_str))
+        return True
+
     def on_buffer_changed(self, buffer):
         self.convert_markdown_checkboxes()
         self.auto_renumber_ordered_lists()
+        if not getattr(self, "_updating_reminder_strike", False):
+            self._schedule_reminder_sync()
         if self.save_timeout_id:
             GLib.source_remove(self.save_timeout_id)
-        self.save_timeout_id = GLib.timeout_add(1000, self.save_file)
+        self.save_timeout_id = GLib.timeout_add(1000, self._on_save_timeout)
         
         if self.on_title_changed:
             self.on_title_changed(self)
             
         self.check_autocomplete()
+
+    def is_reminder_line_active(self, line_text: str) -> bool:
+        return self.reminder_manager.is_line_active(self.file_path, line_text)
+
+    def get_active_reminder_for_line(self, line_text: str):
+        return self.reminder_manager.get_active_for_line(self.file_path, line_text)
+
+    def _connect_style_manager(self):
+        try:
+            sm = Adw.StyleManager.get_default()
+        except Exception:
+            return
+        editor_ref = weakref.ref(self)
+
+        def _on_style_changed(*_args):
+            ed = editor_ref()
+            if ed is None:
+                return
+            ed.highlighter.update_accent_colors()
+            ed.highlighter.highlight()
+            ed.divider_layer.queue_draw()
+
+        sig_dark = sm.connect("notify::dark", _on_style_changed)
+        sig_accent = sm.connect("notify::accent-color", _on_style_changed) if hasattr(sm, "get_accent_color") else 0
+
+        def _on_destroy(_w):
+            if sig_dark:
+                sm.disconnect(sig_dark)
+            if sig_accent:
+                sm.disconnect(sig_accent)
+
+        self.connect("destroy", _on_destroy)
+
+    def _show_reminder_toast(self, message: str):
+        self.last_toast_message = message
+        win = getattr(self, "window", None)
+        if win is not None and hasattr(win, "toast_overlay"):
+            if getattr(win, "current_toast", None):
+                try:
+                    win.current_toast.dismiss()
+                except Exception:
+                    pass
+            toast = Adw.Toast.new(message)
+            win.current_toast = toast
+            win.toast_overlay.add_toast(toast)
+
+    def _schedule_reminder_sync(self):
+        if self._reminder_sync_timeout_id:
+            GLib.source_remove(self._reminder_sync_timeout_id)
+        self._reminder_sync_timeout_id = GLib.timeout_add(250, self._on_reminder_sync_timeout)
+
+    def _on_reminder_sync_timeout(self) -> bool:
+        self._reminder_sync_timeout_id = 0
+        self.sync_note_reminders()
+        return False
+
+    def sync_note_reminders(self, silent: bool = False) -> list[dict]:
+        if not self.reminder_manager.get_active_for_file(self.file_path):
+            return []
+        start, end = self.buffer.get_bounds()
+        lines = self.buffer.get_text(start, end, True).split("\n")
+        deactivated = self.reminder_manager.sync_note_lines(self.file_path, lines)
+        if deactivated:
+            self.highlighter.highlight()
+            if not silent:
+                count = len(deactivated)
+                msg = _("Reminder deactivated") if count == 1 else _("{n} reminders deactivated").format(n=count)
+                self._show_reminder_toast(msg)
+        return deactivated
+
+    def handle_reminder_return(self) -> bool:
+        insert_mark = self.buffer.get_insert()
+        cursor_iter = self.buffer.get_iter_at_mark(insert_mark)
+        line_num = cursor_iter.get_line()
+        line_text = self.get_line_text(line_num)
+
+        if not is_reminder_draft_line(line_text):
+            return False
+
+        parsed = parse_reminder_line(line_text)
+        if parsed is None:
+            self._show_reminder_toast(_("Add a time (e.g. at 6pm, tomorrow) to set reminder"))
+            return False
+
+        entry, status = self.reminder_manager.upsert_for_line(self.file_path, line_text)
+        if entry is None:
+            return False
+
+        if self.save_timeout_id:
+            GLib.source_remove(self.save_timeout_id)
+            self.save_timeout_id = 0
+        self.save_file()
+        self.highlighter.highlight()
+
+        if status == "updated":
+            msg = _("Reminder updated for {time}").format(time=parsed.formatted_due)
+        else:
+            msg = _("Reminder set for {time}").format(time=parsed.formatted_due)
+        self._show_reminder_toast(msg)
+
+        # Advance to end of the reminder line so Enter never splits an active reminder.
+        end_iter = cursor_iter.copy()
+        if not end_iter.ends_line():
+            end_iter.forward_to_line_end()
+        self.buffer.place_cursor(end_iter)
+        self.buffer.insert_at_cursor("\n")
+        self.textview.scroll_to_mark(self.buffer.get_insert(), 0.05, False, 0.0, 0.0)
+
+        win = getattr(self, "window", None)
+        if win is not None and hasattr(win, "prompt_background_for_reminders"):
+            win.prompt_background_for_reminders()
+        return True
+
+    @staticmethod
+    def _draw_rounded_rect(cr, x, y, w, h, r):
+        r = max(0.0, min(r, w / 2.0, h / 2.0))
+        cr.new_sub_path()
+        cr.arc(x + w - r, y + r, r, -math.pi / 2.0, 0.0)
+        cr.arc(x + w - r, y + h - r, r, 0.0, math.pi / 2.0)
+        cr.arc(x + r, y + h - r, r, math.pi / 2.0, math.pi)
+        cr.arc(x + r, y + r, r, math.pi, 3.0 * math.pi / 2.0)
+        cr.close_path()
+
+    def _buffer_point_to_overlay(self, area, bx, by):
+        wx, wy = self.textview.buffer_to_window_coords(Gtk.TextWindowType.WIDGET, int(bx), int(by))
+        if hasattr(self.textview, "compute_point"):
+            pt = Graphene.Point()
+            pt.init(float(wx), float(wy))
+            ok, out = self.textview.compute_point(area, pt)
+            if ok:
+                return float(out.x), float(out.y)
+        return float(wx), float(wy)
+
+    @staticmethod
+    def _draw_alarm_symbolic(area, cr, x, y, size, rgba):
+        display = Gdk.Display.get_default()
+        if display is None:
+            return
+        icon_theme = Gtk.IconTheme.get_for_display(display)
+        if icon_theme is None or not icon_theme.has_icon("alarm-symbolic"):
+            return
+        scale = max(1, int(area.get_scale_factor() or 1))
+        paintable = icon_theme.lookup_icon(
+            "alarm-symbolic",
+            None,
+            int(size),
+            scale,
+            Gtk.TextDirection.NONE,
+            Gtk.IconLookupFlags.NONE,
+        )
+        if paintable is None:
+            return
+        snap = Gtk.Snapshot()
+        paintable.snapshot_symbolic(snap, float(size), float(size), [rgba])
+        node = snap.to_node()
+        if node is None:
+            return
+        cr.save()
+        cr.translate(float(x), float(y))
+        node.draw(cr)
+        cr.restore()
 
     def draw_dividers(self, area, cr, width, height):
         if not hasattr(self, 'highlighter'):
@@ -340,6 +538,44 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
                 cr.move_to(self.textview.get_left_margin(), y)
                 cr.line_to(width - self.textview.get_right_margin(), y)
                 cr.stroke()
+
+        overlays = getattr(self.highlighter, "reminder_overlays", [])
+        if not overlays:
+            return
+
+        pill_rgba, text_rgba = get_system_accent_colors()
+        for entry in overlays:
+            kw_start_off, kw_end_off = entry[0], entry[1]
+            has_icon_gap = entry[2] if len(entry) > 2 else False
+            kw_start_iter = self.buffer.get_iter_at_offset(kw_start_off)
+            kw_end_iter = self.buffer.get_iter_at_offset(kw_end_off)
+            r_start = self.textview.get_iter_location(kw_start_iter)
+            r_end = self.textview.get_iter_location(kw_end_iter)
+
+            x1, y1 = self._buffer_point_to_overlay(area, r_start.x, r_start.y)
+            x2, y2 = self._buffer_point_to_overlay(area, r_end.x, r_end.y)
+            line_h = float(r_start.height)
+
+            if y1 == y2 and 0 <= y1 + line_h and y1 <= height:
+                icon_size = max(12, min(16, int(round(line_h * 0.65)))) if has_icon_gap else 0
+                px = x1 - 5.0
+                py = y1 + 1.0
+                if has_icon_gap:
+                    pw = max(12.0, (x2 - x1) + 14.0 + icon_size)
+                else:
+                    pw = max(12.0, (x2 - x1) + 10.0)
+                ph = max(10.0, line_h - 2.0)
+                self._draw_rounded_rect(cr, px, py, pw, ph, 6.0)
+                cr.set_source_rgba(pill_rgba.red, pill_rgba.green, pill_rgba.blue, 0.16)
+                cr.fill_preserve()
+                cr.set_line_width(1.0)
+                cr.set_source_rgba(pill_rgba.red, pill_rgba.green, pill_rgba.blue, 0.32)
+                cr.stroke()
+
+                if has_icon_gap:
+                    icon_x = x2 + 4.0
+                    icon_y = y1 + (line_h - icon_size) / 2.0
+                    self._draw_alarm_symbolic(area, cr, icon_x, icon_y, icon_size, text_rgba)
 
     def is_wysiwyg_enabled(self):
         scope = config.get("wysiwyg_scope", "global")
@@ -361,8 +597,18 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
                 break
                 
         word = self.buffer.get_text(word_start, cursor_iter, False)
-        
-        if word.startswith("::") and len(word) >= 2: # Show after typing at least "::"
+        line_start = cursor_iter.copy()
+        line_start.set_line_offset(0)
+        prefix_before_word = self.buffer.get_text(line_start, word_start, False)
+
+        is_col_cmd = word.startswith("::") and len(word) >= 2
+        is_at_cmd = (
+            word.startswith("@")
+            and not prefix_before_word.strip()
+            and "@remindme".startswith(word.lower())
+        )
+
+        if is_col_cmd or is_at_cmd:
             # Anchor the popup to the start of the word (the '::') so it doesn't jump as you type
             rect = self.textview.get_iter_location(word_start)
             win_x, win_y = self.textview.buffer_to_window_coords(Gtk.TextWindowType.WIDGET, rect.x, rect.y + rect.height)
@@ -430,7 +676,10 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
                 ("::remove_checked", _("Remove all checked items"))
             ]
             
-            matches = [s for s in suggestions if s[0].startswith(word.lower())]
+            if is_at_cmd:
+                matches = [("@remindme", _("Set a reminder (e.g. @remindme Take out trash at 6pm)"))]
+            else:
+                matches = [s for s in suggestions if s[0].startswith(word.lower())]
             if matches:
                 self.current_top_match = matches[0][0]
                 first_row = None
@@ -601,6 +850,8 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
                         
                 if self.handle_expansion("\n"):
                     return True
+                if self.handle_reminder_return():
+                    return True
                 if self.handle_paste_return():
                     return True
                 return self.handle_return()
@@ -622,7 +873,7 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
                         break
                 word = self.buffer.get_text(word_start, cursor_iter, False)
                 
-                if word != "::":
+                if word not in ("::", "@"):
                     self.apply_autocomplete(self.current_top_match, " ")
                     return True
                 else:
@@ -777,8 +1028,15 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
         GLib.timeout_add(80, do_scroll)
         GLib.timeout_add(180, do_scroll)
 
-    def save_file(self):
+    def _on_save_timeout(self):
         self.save_timeout_id = 0
+        self.save_file()
+        return False
+
+    def save_file(self):
+        if self.save_timeout_id:
+            GLib.source_remove(self.save_timeout_id)
+            self.save_timeout_id = 0
         start, end = self.buffer.get_bounds()
         text = self.buffer.get_text(start, end, True)
         self.file_path.write_text(text, encoding='utf-8')

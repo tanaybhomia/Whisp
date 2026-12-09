@@ -11,7 +11,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Gtk, Adw, GLib, Pango
 
 from whisp.config import config
-from whisp.notes import NoteIndex, match_all_terms
+from whisp.notes import NoteIndex, match_all_terms, sort_paths_with_order
 
 _ = gettext.gettext
 
@@ -914,7 +914,7 @@ class NotesOverview:
                 content = self._get_content_for_path(ap)
                 if content is not None:
                     is_pinned = self.parent_window.metadata.get(ap.name, {}).get("pinned", False)
-                    insert_pos = 0 if is_pinned else self.tab_view.get_n_pinned_pages()
+                    insert_pos = self.tab_view.get_n_pinned_pages()
                     self._populating = True
                     try:
                         page = self._insert_note_page(ap, is_pinned, content, position=insert_pos, hydrate=True)
@@ -1181,7 +1181,7 @@ class NotesOverview:
             unloaded_idx = next((i for i, p in enumerate(self._unloaded_prefix) if p.name == fname), None)
             if unloaded_idx is not None:
                 ap = self._unloaded_prefix.pop(unloaded_idx)
-                insert_pos = 0 if is_pinned else self.tab_view.get_n_pinned_pages()
+                insert_pos = self.tab_view.get_n_pinned_pages()
                 self._populating = True
                 try:
                     self._insert_note_page(ap, is_pinned, content, position=insert_pos, hydrate=True)
@@ -1239,21 +1239,8 @@ class NotesOverview:
             else:
                 unpinned_files.append(f)
 
-        pinned_files.sort(key=lambda f: (-mtime(f), f.name))
-
-        custom_order = self.parent_window.metadata.get("note_order", [])
-        if custom_order and isinstance(custom_order, list):
-            order_dict = {name: idx for idx, name in enumerate(custom_order)}
-            unpinned_files.sort(
-                key=lambda f: (
-                    0 if f.name in order_dict else 1,
-                    order_dict.get(f.name, 0),
-                    mtime(f),
-                    f.name,
-                )
-            )
-        else:
-            unpinned_files.sort(key=lambda f: (mtime(f), f.name))
+        sort_paths_with_order(pinned_files, self.parent_window.metadata.get("pinned_order", []), mtime)
+        sort_paths_with_order(unpinned_files, self.parent_window.metadata.get("note_order", []), mtime)
 
         return pinned_files, unpinned_files
 
@@ -1370,13 +1357,18 @@ class NotesOverview:
         self._sync_order_from_tab_view()
 
     def _sync_order_from_tab_view(self) -> None:
+        visible_pinned: list[str] = []
         visible_unpinned: list[str] = []
         for i in range(self.tab_view.get_n_pages()):
             page = self.tab_view.get_nth_page(i)
-            if page is self._draft_page or page.get_pinned():
+            if page is self._draft_page:
                 continue
             path = self._page_to_path.get(page)
-            if path is not None:
+            if path is None:
+                continue
+            if page.get_pinned():
+                visible_pinned.append(path.name)
+            else:
                 visible_unpinned.append(path.name)
 
         visible_set = set(visible_unpinned)
@@ -1392,6 +1384,8 @@ class NotesOverview:
                 finally:
                     self._populating = False
 
+        if visible_pinned or "pinned_order" in self.parent_window.metadata:
+            self.parent_window.metadata["pinned_order"] = visible_pinned
         self.parent_window.metadata["note_order"] = ordered_files
         self.parent_window.save_metadata()
         self.parent_window.reorder_carousel_to_match_notes(ordered_files)

@@ -457,6 +457,98 @@ class TestOverview(unittest.TestCase):
                 if orig_data_dir is not None:
                     config.config_data["data_dir"] = orig_data_dir
 
+    def test_pinned_tabs_preserve_chronological_and_custom_order(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_path = Path(tmpdir)
+            first_pin = tmp_path / "pin1.md"
+            second_pin = tmp_path / "pin2.md"
+            unpinned = tmp_path / "other.md"
+
+            first_pin.write_text("# First Pinned\nFirst", encoding="utf-8")
+            second_pin.write_text("# Second Pinned\nSecond", encoding="utf-8")
+            unpinned.write_text("# Regular\nBody", encoding="utf-8")
+
+            now = time.time()
+            os.utime(first_pin, (now - 100, now - 100))
+            os.utime(second_pin, (now - 20, now - 20))
+            os.utime(unpinned, (now - 50, now - 50))
+
+            self.mock_window.metadata = {
+                "pin1.md": {"pinned": True},
+                "pin2.md": {"pinned": True},
+            }
+            orig_data_dir = config.config_data.get("data_dir")
+            try:
+                config.config_data["data_dir"] = str(tmp_path)
+                self.overview.populate()
+            finally:
+                if orig_data_dir is not None:
+                    config.config_data["data_dir"] = orig_data_dir
+
+            # First (older) pinned note comes first, second pinned note second.
+            self.assertEqual(self.overview.tab_view.get_n_pinned_pages(), 2)
+            self.assertEqual(self.overview.tab_view.get_nth_page(0).get_title(), "First Pinned")
+            self.assertEqual(self.overview.tab_view.get_nth_page(1).get_title(), "Second Pinned")
+
+            # Dragging second pinned tab to position 0 updates pinned_order and carousel.
+            p_second = self.overview.tab_view.get_nth_page(1)
+            self.overview.tab_view.reorder_page(p_second, 0)
+            self.assertEqual(self.mock_window.metadata.get("pinned_order"), ["pin2.md", "pin1.md"])
+            self.mock_window.reorder_carousel_to_match_notes.assert_called_once_with(["other.md"])
+
+            # Re-populating keeps custom pinned_order intact.
+            try:
+                config.config_data["data_dir"] = str(tmp_path)
+                self.overview.populate()
+            finally:
+                if orig_data_dir is not None:
+                    config.config_data["data_dir"] = orig_data_dir
+            self.assertEqual(self.overview.tab_view.get_nth_page(0).get_title(), "Second Pinned")
+            self.assertEqual(self.overview.tab_view.get_nth_page(1).get_title(), "First Pinned")
+
+    def test_window_pinning_sequential_order_keeps_first_pinned_first(self):
+        import whisp.window as win_mod
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_path = Path(tmpdir)
+            f1 = tmp_path / "p1.md"
+            f2 = tmp_path / "p2.md"
+            f3 = tmp_path / "n3.md"
+            f1.write_text("# First\nOne", encoding="utf-8")
+            f2.write_text("# Second\nTwo", encoding="utf-8")
+            f3.write_text("# Third\nThree", encoding="utf-8")
+
+            orig_data_dir = config.config_data.get("data_dir")
+            orig_win_dir = win_mod.DATA_DIR
+            try:
+                config.config_data["data_dir"] = str(tmp_path)
+                win_mod.DATA_DIR = tmp_path
+                win = win_mod.WhispWindow()
+                win.metadata = {}
+                win.carousel.remove(win.carousel.get_nth_page(0)) if win.carousel.get_n_pages() else None
+                ed1 = win.add_note(str(f1), grab_focus=False)
+                ed2 = win.add_note(str(f2), grab_focus=False)
+                win.add_note(str(f3), grab_focus=False)
+
+                fake_btn = MagicMock()
+                fake_btn.get_active.return_value = True
+
+                win.carousel.scroll_to(ed1, False)
+                win.get_current_page_index = lambda: 0
+                win.on_pin_note_toggled(fake_btn)
+
+                win.get_current_page_index = lambda: 1
+                win.on_pin_note_toggled(fake_btn)
+
+                self.assertEqual(win.metadata.get("pinned_order"), ["p1.md", "p2.md"])
+                self.assertIs(win.carousel.get_nth_page(0), ed1)
+                self.assertIs(win.carousel.get_nth_page(1), ed2)
+                win.destroy()
+            finally:
+                win_mod.DATA_DIR = orig_win_dir
+                if orig_data_dir is not None:
+                    config.config_data["data_dir"] = orig_data_dir
+
 
 if __name__ == "__main__":
     unittest.main()

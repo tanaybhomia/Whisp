@@ -10,6 +10,7 @@ from gi.repository import Gtk, Adw, Gdk, Gio, GLib, Pango, GObject
 from whisp.config import config, DATA_DIR, TRASH_DIR
 from whisp.editor import NoteEditor
 from whisp.stats import tracker
+from whisp.notes import sort_paths_with_order
 from whisp.reminders import reminder_manager
 from whisp.search_popover import NoteSearchPopover, NoteListBoxRow
 from whisp.overview import NotesOverview
@@ -527,7 +528,23 @@ class WhispWindow(Adw.ApplicationWindow):
             
             if is_pinned:
                 self.carousel.remove(current_page)
-                self.carousel.insert(current_page, 0)
+                pinned_names = []
+                for i in range(self.carousel.get_n_pages()):
+                    p = cast(NoteEditor, self.carousel.get_nth_page(i))
+                    p_name = Path(p.file_path).name if p.file_path else ""
+                    if p_name and self.metadata.get(p_name, {}).get("pinned", False):
+                        pinned_names.append(p_name)
+
+                # Keep existing pinned notes in order and append newly pinned notes after them.
+                self.carousel.insert(current_page, len(pinned_names))
+                if fname:
+                    pinned_order = self.metadata.get("pinned_order")
+                    if not isinstance(pinned_order, list) or not pinned_order:
+                        pinned_order = list(pinned_names)
+                    if fname not in pinned_order:
+                        pinned_order.append(fname)
+                    self.metadata["pinned_order"] = pinned_order
+                    self.save_metadata()
                 
                 def animate_pin():
                     self.carousel.scroll_to(current_page, True)
@@ -542,6 +559,12 @@ class WhispWindow(Adw.ApplicationWindow):
                 self._pin_toast = Adw.Toast.new(_("Note pinned"))
                 self.toast_overlay.add_toast(self._pin_toast)
             else:
+                if fname:
+                    pinned_order = self.metadata.get("pinned_order", [])
+                    if isinstance(pinned_order, list) and fname in pinned_order:
+                        pinned_order.remove(fname)
+                        self.metadata["pinned_order"] = pinned_order
+                        self.save_metadata()
                 self.carousel.remove(current_page)
                 target_pos = 0
                 current_mtime = os.path.getmtime(current_page.file_path) if current_page.file_path and Path(current_page.file_path).exists() else 0
@@ -625,21 +648,9 @@ class WhispWindow(Adw.ApplicationWindow):
             active_files.append(f)
             
         max_notes = config.get("max_carousel_size", 10)
-        custom_order = self.metadata.get("note_order", [])
-        if custom_order and isinstance(custom_order, list):
-            order_dict = {name: idx for idx, name in enumerate(custom_order)}
-            active_files.sort(
-                key=lambda f: (
-                    0 if f.name in order_dict else 1,
-                    order_dict.get(f.name, 0),
-                    os.path.getmtime(f) if f.exists() else 0,
-                    f.name,
-                )
-            )
-        else:
-            active_files.sort(
-                key=lambda f: (os.path.getmtime(f) if f.exists() else 0, f.name)
-            )
+        mtime_fn = lambda f: os.path.getmtime(f) if f.exists() else 0
+        sort_paths_with_order(pinned_files, self.metadata.get("pinned_order", []), mtime_fn)
+        sort_paths_with_order(active_files, self.metadata.get("note_order", []), mtime_fn)
         if max_notes > 0:
             recent_files = active_files[-max_notes:]
         else:
@@ -648,7 +659,7 @@ class WhispWindow(Adw.ApplicationWindow):
         if not recent_files and not pinned_files:
             self.add_note(grab_focus=False)
         else:
-            for f in reversed(pinned_files):
+            for f in pinned_files:
                 self.add_note(f, grab_focus=False)
             for f in recent_files:
                 self.add_note(f, grab_focus=False)
@@ -969,10 +980,18 @@ class WhispWindow(Adw.ApplicationWindow):
         else:
             self.last_deleted_file = None
 
+        meta_changed = False
         note_order = self.metadata.get("note_order", [])
-        if file_path_obj.name in note_order:
+        if isinstance(note_order, list) and file_path_obj.name in note_order:
             note_order.remove(file_path_obj.name)
             self.metadata["note_order"] = note_order
+            meta_changed = True
+        pinned_order = self.metadata.get("pinned_order", [])
+        if isinstance(pinned_order, list) and file_path_obj.name in pinned_order:
+            pinned_order.remove(file_path_obj.name)
+            self.metadata["pinned_order"] = pinned_order
+            meta_changed = True
+        if meta_changed:
             self.save_metadata()
 
         if hasattr(self, 'current_toast') and self.current_toast:
@@ -1125,6 +1144,7 @@ class WhispWindow(Adw.ApplicationWindow):
         if n_pages <= 1:
             return
 
+        pinned_map = {}
         pinned_pages = []
         editor_map = {}
         empty_editor = None
@@ -1135,11 +1155,30 @@ class WhispWindow(Adw.ApplicationWindow):
             else:
                 fname = Path(page.file_path).name
                 if self.metadata.get(fname, {}).get("pinned", False):
+                    pinned_map[fname] = page
                     pinned_pages.append(page)
                 else:
                     editor_map[fname] = page
 
-        curr_pos = len(pinned_pages)
+        curr_pos = 0
+        pinned_order = self.metadata.get("pinned_order", [])
+        if isinstance(pinned_order, list) and pinned_order:
+            ordered_pinned = []
+            seen_pinned = set()
+            for fname in pinned_order:
+                if fname in pinned_map and fname not in seen_pinned:
+                    ordered_pinned.append(pinned_map[fname])
+                    seen_pinned.add(fname)
+            for page in pinned_pages:
+                fname = Path(page.file_path).name if page.file_path else ""
+                if fname not in seen_pinned:
+                    ordered_pinned.append(page)
+            for ed in ordered_pinned:
+                self.carousel.reorder(ed, curr_pos)
+                curr_pos += 1
+        else:
+            curr_pos = len(pinned_pages)
+
         for fname in ordered_filenames:
             if fname in editor_map:
                 ed = editor_map[fname]

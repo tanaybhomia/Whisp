@@ -560,6 +560,33 @@ class TestEditor(unittest.TestCase):
             if int_path.exists():
                 int_path.unlink()
 
+    def test_tab_inserts_at_cursor_unless_at_line_start(self):
+        editor = NoteEditor()
+
+        # At end of string (Issue #93): inserts 4 spaces at cursor, not before the string
+        editor.buffer.set_text("hello")
+        editor.buffer.place_cursor(editor.buffer.get_end_iter())
+        self.assertTrue(editor.handle_tab())
+        self.assertEqual(editor.buffer.get_text(*editor.buffer.get_bounds(), False), "hello    ")
+
+        # In middle of string: inserts 4 spaces at cursor position
+        editor.buffer.set_text("hello world")
+        editor.buffer.place_cursor(editor.buffer.get_iter_at_offset(5))
+        self.assertTrue(editor.handle_tab())
+        self.assertEqual(editor.buffer.get_text(*editor.buffer.get_bounds(), False), "hello     world")
+
+        # At start of first line (non-list): indents line by 4 spaces
+        editor.buffer.set_text("hello")
+        editor.buffer.place_cursor(editor.buffer.get_start_iter())
+        self.assertTrue(editor.handle_tab())
+        self.assertEqual(editor.buffer.get_text(*editor.buffer.get_bounds(), False), "    hello")
+
+        # Nested list indentation still works at empty bullet prefix after parent item
+        editor.buffer.set_text("- Parent\n- ")
+        editor.buffer.place_cursor(editor.buffer.get_end_iter())
+        self.assertTrue(editor.handle_tab())
+        self.assertEqual(editor.buffer.get_text(*editor.buffer.get_bounds(), False), "- Parent\n    - ")
+
 
 if __name__ == "__main__":
     unittest.main()

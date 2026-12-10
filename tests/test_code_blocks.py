@@ -155,12 +155,24 @@ class TestCodeHighlighterParser(unittest.TestCase):
         self.assertEqual(hdr.language, "bash")
         self.assertEqual(hdr.body_start, len("code: Bash\n"))
 
+        hdr_space_colon = find_code_note_header("code : Bash\necho hi")
+        self.assertIsNotNone(hdr_space_colon)
+        self.assertEqual(hdr_space_colon.language, "bash")
+
+        hdr_space = find_code_note_header("code Bash\necho hi")
+        self.assertIsNotNone(hdr_space)
+        self.assertEqual(hdr_space.language, "bash")
+
+        hdr_trailing_space = find_code_note_header("code \necho hi")
+        self.assertIsNotNone(hdr_trailing_space)
+        self.assertEqual(hdr_trailing_space.language, "")
+
         hdr_hash = find_code_note_header("# code: py\nx = 1")
         self.assertIsNotNone(hdr_hash)
         self.assertEqual(hdr_hash.language, "py")
         self.assertEqual(hdr_hash.hash_end, 2)
 
-        self.assertIsNone(find_code_note_header("Code review notes\n1. Foo"))
+        self.assertIsNone(find_code_note_header("Codebase notes\n1. Foo"))
 
 
 class TestCodeBlocksEditorIntegration(unittest.TestCase):
@@ -385,6 +397,35 @@ class TestCodeBlocksEditorIntegration(unittest.TestCase):
             config.set("default_code_language", old_lang)
             config.set("code_theme", old_theme)
             self.hl.update_accent_colors()
+
+    def test_wysiwyg_hidden_fences_and_tooltip_hover_never_crash(self):
+        long_code_line = "value = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'"
+        note = f"Intro\n```python\n{long_code_line}\n```\n@remindme Call Mom tomorrow 9am\nOutro"
+        self.buf.set_text(note)
+        self.buf.place_cursor(self.buf.get_end_iter())
+
+        with patch.object(self.editor, "is_wysiwyg_enabled", return_value=True):
+            self.hl.highlight()
+            # Newline immediately before closing ``` must NEVER carry tag_invisible.
+            nl_before_close = note.index("\n```\n")
+            self.assertFalse(self._has_tag(nl_before_close, self.hl.tag_invisible))
+            self.assertTrue(self._has_tag(nl_before_close + 1, self.hl.tag_invisible))
+
+            win = Gtk.Window(default_width=460, default_height=360)
+            win.set_child(self.editor)
+            win.present()
+            from gi.repository import GLib
+            ctx = GLib.main_context_default()
+            for _ in range(10):
+                ctx.iteration(False)
+
+            tooltip = Gtk.Tooltip() if hasattr(Gtk, "Tooltip") else MagicMock()
+            for y in range(0, 320, 12):
+                for x in range(20, 420, 40):
+                    bx, by = self.editor.textview.window_to_buffer_coords(Gtk.TextWindowType.WIDGET, x, y)
+                    self.editor.textview.get_iter_at_location(bx, by)
+                    self.editor.on_query_reminder_tooltip(self.editor.textview, x, y, False, tooltip)
+            win.destroy()
 
 
 if __name__ == "__main__":

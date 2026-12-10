@@ -17,7 +17,7 @@ except ImportError:
 
 
 _OPEN_FENCE_RE = re.compile(r"^([ \t]*)(`{3,}|~{3,})([^\n]*)$")
-_CODE_NOTE_HEADER_RE = re.compile(r"^(#{1,6}[ \t]+)?code(?::[ \t]*([^\n]*)|[ \t]*)$", re.IGNORECASE)
+_CODE_NOTE_HEADER_RE = re.compile(r"^([ \t]*)(#{1,6}[ \t]+)?code(?=$|[ \t:])(?:[ \t]*:[ \t]*|[ \t]+)?([^\n]*)$", re.IGNORECASE)
 
 CODE_THEME_LABELS: list[tuple[str, str]] = [
     ("adwaita", "Adwaita"),
@@ -376,7 +376,7 @@ def format_language_label(language: str) -> str:
 
 
 def find_code_note_header(text: str) -> CodeNoteHeader | None:
-    """Return header metadata if line 0 is a ``code`` / ``code: lang`` keyword."""
+    """Return header metadata if line 0 is a ``code`` / ``code: lang`` / ``code lang`` keyword."""
     if not text:
         return None
     nl_idx = text.find("\n")
@@ -384,13 +384,15 @@ def find_code_note_header(text: str) -> CodeNoteHeader | None:
     m = _CODE_NOTE_HEADER_RE.match(first_line)
     if not m:
         return None
-    hash_prefix = m.group(1) or ""
-    raw_lang = (m.group(2) or "").strip()
+    leading_ws = m.group(1) or ""
+    hash_prefix = m.group(2) or ""
+    raw_lang = (m.group(3) or "").strip()
     lang = raw_lang.split()[0].lower() if raw_lang else ""
     body_start = len(text) if nl_idx == -1 else nl_idx + 1
+    hash_start = len(leading_ws)
     return CodeNoteHeader(
-        hash_start=0,
-        hash_end=len(hash_prefix),
+        hash_start=hash_start,
+        hash_end=hash_start + len(hash_prefix),
         header_end=len(first_line),
         body_start=body_start,
         language=lang,

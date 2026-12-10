@@ -406,12 +406,12 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
         if copy_hit is not None:
             should_be_pointer = True
 
-        if not should_be_pointer and is_ctrl:
+        if not should_be_pointer and is_ctrl and getattr(self.highlighter, "code_note_header", None) is None:
             buffer_x, buffer_y = self.textview.window_to_buffer_coords(
                 Gtk.TextWindowType.WIDGET, int(self.last_mouse_x), int(self.last_mouse_y)
             )
-            _, iter = self.textview.get_iter_at_location(buffer_x, buffer_y)
-            if iter.has_tag(self.highlighter.tag_link):
+            ok, it = self.textview.get_iter_at_location(buffer_x, buffer_y)
+            if ok and it.has_tag(self.highlighter.tag_link):
                 should_be_pointer = True
                 
         if should_be_pointer and not self.is_pointer_cursor:
@@ -425,13 +425,13 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
         if not keyboard_mode and self._find_copy_rect_at(x, y) is not None:
             tooltip.set_text(_("Copy code"))
             return True
+        if not getattr(self.highlighter, "reminder_overlays", None):
+            return False
         if keyboard_mode:
             cursor_iter = self.buffer.get_iter_at_mark(self.buffer.get_insert())
         else:
-            bx, by = self.textview.window_to_buffer_coords(Gtk.TextWindowType.WIDGET, int(x), int(y))
-            ok, cursor_iter = self.textview.get_iter_at_location(bx, by)
-            if not ok:
-                return False
+            _bx, by = self.textview.window_to_buffer_coords(Gtk.TextWindowType.WIDGET, int(x), int(y))
+            cursor_iter, _line_top = self.textview.get_line_at_y(by)
         line_text = self.get_line_text(cursor_iter.get_line())
         entry = self.get_active_reminder_for_line(line_text)
         if not isinstance(entry, dict) or not entry.get("due_at"):
@@ -640,16 +640,21 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
 
         # Draw GNOME Adwaita code cards, language pill, and Copy button in WYSIWYG mode only
         if is_wysiwyg:
+            buf_len = self.buffer.get_char_count()
             margin_left = float(self.textview.get_left_margin())
             margin_right = float(self.textview.get_right_margin())
             for block_info in getattr(self.highlighter, "code_block_overlays", []):
                 fence_start, fence_line_end, code_start, code_end, block_end, language, _closed, fence_hidden = block_info
+                fence_start = min(fence_start, buf_len)
+                code_start = min(code_start, buf_len)
+                code_end = min(code_end, buf_len)
+                block_end = min(block_end, buf_len)
                 top_iter = self.buffer.get_iter_at_offset(fence_start)
                 top_rect = self.textview.get_iter_location(top_iter)
                 _tx, top_y = self._buffer_point_to_overlay(area, top_rect.x, top_rect.y)
 
                 bot_off = max(code_start, code_end) if (fence_hidden and code_end >= code_start) else block_end
-                bot_iter = self.buffer.get_iter_at_offset(bot_off)
+                bot_iter = self.buffer.get_iter_at_offset(min(bot_off, buf_len))
                 bot_rect = self.textview.get_iter_location(bot_iter)
                 _bx, bot_y = self._buffer_point_to_overlay(area, bot_rect.x, bot_rect.y)
                 bot_bottom = bot_y + float(bot_rect.height)

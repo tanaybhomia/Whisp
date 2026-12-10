@@ -493,14 +493,11 @@ class MarkdownHighlighter:
             cursor_inside = block.fence_start <= cursor_offset <= block.block_end
             fence_hidden = bool(wysiwyg and block.closed and not cursor_inside)
             if fence_hidden:
-                # Keep the opening newline visible so the language/Copy header row stays crisp.
+                # Never apply tag_invisible across a newline (\n): GTK4 GtkTextLayout aborts in
+                # iter_set_from_byte_offset when invisible runs concatenate separate buffer lines.
                 self.buffer.apply_tag(self.tag_invisible, b_start_iter, open_end_iter)
-                hide_close_from = max(block.fence_line_end + 1, block.close_line_start - 1)
-                self.buffer.apply_tag(
-                    self.tag_invisible,
-                    self.buffer.get_iter_at_offset(hide_close_from),
-                    b_end_iter,
-                )
+                close_start_iter = self.buffer.get_iter_at_offset(block.close_line_start)
+                self.buffer.apply_tag(self.tag_invisible, close_start_iter, b_end_iter)
 
             effective_lang = block.language or default_lang
             if block.code_end > block.code_start:

@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import cast, TYPE_CHECKING, Any
 
 from gi.repository import Gtk, Adw, Gdk, Gio, GLib, Pango
-from whisp.code_highlighter import CODE_THEME_LABELS, DEFAULT_LANGUAGE_OPTIONS
+from whisp.code_highlighter import DEFAULT_LANGUAGE_OPTIONS
 from whisp.config import config, DATA_DIR, Config
 from whisp.dialogs.export import export_all_notes
 
@@ -140,41 +140,6 @@ class PreferencesDialog(Adw.PreferencesDialog):
         font_group.add(spacing_row)
         
         appearance_page.add(font_group)
-
-        # Code Group
-        code_group = Adw.PreferencesGroup(title=_("Code"))
-
-        code_theme_row = Adw.ActionRow(
-            title=_("Syntax Theme"),
-            subtitle=_("Color palette used for code blocks and code notes"),
-        )
-        theme_labels = [_(label) for _tid, label in CODE_THEME_LABELS]
-        code_theme_model = Gtk.StringList.new(theme_labels)
-        code_theme_dropdown = Gtk.DropDown(model=code_theme_model)
-        code_theme_dropdown.set_valign(Gtk.Align.CENTER)
-        current_code_theme = (config.get("code_theme", "adwaita") or "adwaita").lower()
-        theme_ids = [tid for tid, _tlabel in CODE_THEME_LABELS]
-        code_theme_dropdown.set_selected(theme_ids.index(current_code_theme) if current_code_theme in theme_ids else 0)
-        code_theme_dropdown.connect("notify::selected", self.on_code_theme_changed)
-        code_theme_row.add_suffix(code_theme_dropdown)
-        code_group.add(code_theme_row)
-
-        default_lang_row = Adw.ActionRow(
-            title=_("Default Language"),
-            subtitle=_("Applied when a code block or code note has no language"),
-        )
-        lang_labels = [_(label) for _lid, label in DEFAULT_LANGUAGE_OPTIONS]
-        default_lang_model = Gtk.StringList.new(lang_labels)
-        default_lang_dropdown = Gtk.DropDown(model=default_lang_model)
-        default_lang_dropdown.set_valign(Gtk.Align.CENTER)
-        current_def_lang = (config.get("default_code_language", "") or "").lower()
-        lang_ids = [lid for lid, _llabel in DEFAULT_LANGUAGE_OPTIONS]
-        default_lang_dropdown.set_selected(lang_ids.index(current_def_lang) if current_def_lang in lang_ids else 0)
-        default_lang_dropdown.connect("notify::selected", self.on_default_code_language_changed)
-        default_lang_row.add_suffix(default_lang_dropdown)
-        code_group.add(default_lang_row)
-
-        appearance_page.add(code_group)
         self.add(appearance_page)
 
         # --- Behavior Page ---
@@ -198,6 +163,21 @@ class PreferencesDialog(Adw.PreferencesDialog):
         wysiwyg_scope_dropdown.connect("notify::selected-item", self.on_wysiwyg_scope_changed)
         wysiwyg_scope_row.add_suffix(wysiwyg_scope_dropdown)
         behavior_group.add(wysiwyg_scope_row)
+
+        default_lang_row = Adw.ActionRow(
+            title=_("Default Code Language"),
+            subtitle=_("Applied when a code block or code note has no language"),
+        )
+        lang_labels = [_(label) for _lid, label in DEFAULT_LANGUAGE_OPTIONS]
+        default_lang_model = Gtk.StringList.new(lang_labels)
+        default_lang_dropdown = Gtk.DropDown(model=default_lang_model)
+        default_lang_dropdown.set_valign(Gtk.Align.CENTER)
+        current_def_lang = (config.get("default_code_language", "") or "").lower()
+        lang_ids = [lid for lid, _llabel in DEFAULT_LANGUAGE_OPTIONS]
+        default_lang_dropdown.set_selected(lang_ids.index(current_def_lang) if current_def_lang in lang_ids else 0)
+        default_lang_dropdown.connect("notify::selected", self.on_default_code_language_changed)
+        default_lang_row.add_suffix(default_lang_dropdown)
+        behavior_group.add(default_lang_row)
         
         startup_row = Adw.ActionRow(title=_("Startup Behavior"))
         startup_model = Gtk.StringList.new([_("Restore last active note"), _("Start with empty note")])
@@ -506,12 +486,6 @@ class PreferencesDialog(Adw.PreferencesDialog):
             if hasattr(editor, "highlighter"):
                 editor.highlighter.update_accent_colors()
                 editor.highlighter.highlight()
-
-    def on_code_theme_changed(self, dropdown, param):
-        idx = dropdown.get_selected()
-        if 0 <= idx < len(CODE_THEME_LABELS):
-            config.set("code_theme", CODE_THEME_LABELS[idx][0])
-            self._refresh_code_highlighting()
 
     def on_default_code_language_changed(self, dropdown, param):
         idx = dropdown.get_selected()

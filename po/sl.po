@@ -8,8 +8,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: whisp main\n"
 "Report-Msgid-Bugs-To: https://github.com/tanaybhomia/Whisp/issues\n"
-"POT-Creation-Date: 2026-12-05 17:32+0000\n"
-"PO-Revision-Date: 2026-12-06 12:33+0100\n"
+"POT-Creation-Date: 2026-12-09 03:07+0000\n"
+"PO-Revision-Date: 2026-12-10 08:24+0100\n"
 "Last-Translator: Martin Srebotnjak <miles@filmsi.net>\n"
 "Language-Team: Slovenian GNOME Translation Team <gnome-si@googlegroups.com>\n"
 "Language: sl\n"
@@ -65,7 +65,7 @@ msgid "Donate"
 msgstr "Doniraj"
 
 #: src/whisp/dialogs/export.py:147 src/whisp/dialogs/preferences.py:337
-#: src/whisp/window.py:267
+#: src/whisp/window.py:275
 msgid "Export Note"
 msgstr "Izvozi zapisek"
 
@@ -258,7 +258,7 @@ msgstr "Vedno zaženi Snopič neposredno v načinu klape"
 msgid "Running"
 msgstr "V teku"
 
-#: src/whisp/dialogs/preferences.py:273
+#: src/whisp/dialogs/preferences.py:273 src/whisp/dialogs/preferences.py:752
 msgid "Keep Running in Background"
 msgstr "Še naprej izvajaj v ozadju"
 
@@ -266,7 +266,7 @@ msgstr "Še naprej izvajaj v ozadju"
 msgid "Hides the application when closed instead of terminating"
 msgstr "Skrije program ob zaprtju namesto ustavitve"
 
-#: src/whisp/dialogs/preferences.py:285
+#: src/whisp/dialogs/preferences.py:285 src/whisp/dialogs/preferences.py:763
 msgid "Run on Startup"
 msgstr "Zaženi ob zagonu"
 
@@ -307,7 +307,7 @@ msgstr "Najdi v trenutnem zapisku"
 msgid "Find and Replace"
 msgstr "Najdi in zamenjaj"
 
-#: src/whisp/dialogs/preferences.py:325 src/whisp/window.py:272
+#: src/whisp/dialogs/preferences.py:325 src/whisp/window.py:280
 msgid "Preferences"
 msgstr "Nastavitve"
 
@@ -416,33 +416,74 @@ msgstr ""
 msgid "Export…"
 msgstr "Izvozi ..."
 
-#: src/whisp/dialogs/preferences.py:568
+#: src/whisp/dialogs/preferences.py:527
 msgid "Set Shortcut"
 msgstr "Določi tipkovno bližnjico"
 
-#: src/whisp/dialogs/preferences.py:569
+#: src/whisp/dialogs/preferences.py:528
 #, python-brace-format
 msgid "Recording Shortcut for <b>{}</b>"
 msgstr "Snemanje bližnjica za <b>{}</b>"
 
-#: src/whisp/dialogs/preferences.py:578
+#: src/whisp/dialogs/preferences.py:537
 msgid "<span foreground='gray' size='small'>press backspace to disable</span>"
 msgstr ""
 "<span foreground='gray' size='small'>pritisnite vračalko za onemogočanje</"
 "span>"
 
-#: src/whisp/dialogs/preferences.py:597 src/whisp/overview.py:1338
-#: src/whisp/window.py:886
+#: src/whisp/dialogs/preferences.py:556 src/whisp/dialogs/preferences.py:847
+#: src/whisp/overview.py:1325 src/whisp/window.py:907
 msgid "Cancel"
 msgstr "Prekliči"
 
-#: src/whisp/dialogs/preferences.py:635
+#: src/whisp/dialogs/preferences.py:594
 msgid "This shortcut is already in use"
 msgstr "Ta bližnjica se že uporablja"
 
-#: src/whisp/dialogs/preferences.py:658
+#: src/whisp/dialogs/preferences.py:617
 msgid "Select Notes Directory"
 msgstr "Izberite mapo zapiskov"
+
+#: src/whisp/dialogs/preferences.py:753
+msgid "Hide Whisp instead of quitting when closed"
+msgstr "Ob zaprtju skrij program Snopič namesto zapiranja"
+
+#: src/whisp/dialogs/preferences.py:764
+msgid "Keep reminders active after a reboot"
+msgstr "Ohrani opomnike aktivne tudi po ponovnem zagonu"
+
+#: src/whisp/dialogs/preferences.py:797 src/whisp/dialogs/preferences.py:828
+msgid "Keep Whisp Running in Background?"
+msgstr "Ali želite Snopič še naprej izvajati v ozadju?"
+
+#: src/whisp/dialogs/preferences.py:798
+msgid ""
+"Reminders can only notify you after closing Whisp when background mode is "
+"turned on."
+msgstr ""
+"Opomniki vas lahko obvestijo šele po zaprtju programa Snopič, če je "
+"vklopljen način delovanja v ozadju."
+
+#: src/whisp/dialogs/preferences.py:804
+msgid "Done"
+msgstr "Končano"
+
+#: src/whisp/dialogs/preferences.py:829
+msgid ""
+"You have active reminders set. Closing Whisp without background mode will "
+"stop notifications until you open it again."
+msgstr ""
+"Nastavljena imate aktivna opozorila. Če zaprete program Snopič brez "
+"omogočenega načina delovanja v ozadju, se obveščanje ustavi, dokler programa "
+"ponovno ne odprete."
+
+#: src/whisp/dialogs/preferences.py:834
+msgid "Hide to Background"
+msgstr "Skrij v ozadje"
+
+#: src/whisp/dialogs/preferences.py:837 src/whisp/dialogs/preferences.py:848
+msgid "Quit Anyway"
+msgstr "Vseeno končaj"
 
 #: src/whisp/dialogs/whats_new.py:51
 #, python-brace-format
@@ -500,189 +541,221 @@ msgstr ""
 msgid "❤ Support Whisp"
 msgstr "❤ Podprite Snopič!"
 
-#: src/whisp/editor.py:382
+#: src/whisp/editor.py:349
+#, fuzzy, python-brace-format
+msgid "Reminder: {due}"
+msgstr "Opomnik: {due}"
+
+#: src/whisp/editor.py:431
+msgid "Reminder deactivated"
+msgstr "Opomnik: izklopljen"
+
+#: src/whisp/editor.py:431
+#, python-brace-format
+msgid "{n} reminders deactivated"
+msgstr "{n} opomnikov deaktiviranih"
+
+#: src/whisp/editor.py:446
+msgid "Add a time (e.g. at 6pm, tomorrow) to set reminder"
+msgstr "Dodajte čas (npr. 18:00, jutri), da nastavite opmnik"
+
+#: src/whisp/editor.py:460
+#, python-brace-format
+msgid "Reminder updated for {time}"
+msgstr "Opomnik posodobljen na {time}"
+
+#: src/whisp/editor.py:462
+#, python-brace-format
+msgid "Reminder set for {time}"
+msgstr "Opomnik nastavljen na {time}"
+
+#: src/whisp/editor.py:628
 msgid "Toggle AutoPaste clipboard collector"
 msgstr "Vklop/izklop zbiralnika odložišča Samoprilepi"
 
-#: src/whisp/editor.py:383
+#: src/whisp/editor.py:629
 msgid "Insert word count of current note"
 msgstr "Vstavi število besed v trenutni opombi"
 
-#: src/whisp/editor.py:384 src/whisp/editor.py:388
+#: src/whisp/editor.py:630 src/whisp/editor.py:634
 msgid "Current date"
 msgstr "Trenutni datum"
 
-#: src/whisp/editor.py:385 src/whisp/editor.py:389
+#: src/whisp/editor.py:631 src/whisp/editor.py:635
 msgid "Date offset (+/- days)"
 msgstr "Datumski zamik (+/- dni)"
 
-#: src/whisp/editor.py:386
+#: src/whisp/editor.py:632
 msgid "Tomorrow's date"
 msgstr "Jutrišnji datum"
 
-#: src/whisp/editor.py:387
+#: src/whisp/editor.py:633
 msgid "Yesterday's date"
 msgstr "Včerajšnji datum"
 
-#: src/whisp/editor.py:390
+#: src/whisp/editor.py:636
 msgid "Current date and time"
 msgstr "Trenutni datum in čas"
 
-#: src/whisp/editor.py:391 src/whisp/editor.py:392
+#: src/whisp/editor.py:637 src/whisp/editor.py:638
 msgid "Current time"
 msgstr "Trenutni čas"
 
-#: src/whisp/editor.py:393
+#: src/whisp/editor.py:639
 msgid "Random numbers"
 msgstr "Naključna števila"
 
-#: src/whisp/editor.py:394
+#: src/whisp/editor.py:640
 msgid "Random letters"
 msgstr "Naključne črke"
 
-#: src/whisp/editor.py:395
+#: src/whisp/editor.py:641
 msgid "Random alphanumeric"
 msgstr "Naključno alfanumerično"
 
-#: src/whisp/editor.py:396
+#: src/whisp/editor.py:642
 msgid "Insert a random inspirational quote"
 msgstr "Vstavi naključni navdihujoč citat"
 
-#: src/whisp/editor.py:397
+#: src/whisp/editor.py:643
 msgid "Open a random Wikipedia page"
 msgstr "Odpri naključno stran na Wikipediji"
 
-#: src/whisp/editor.py:398
+#: src/whisp/editor.py:644
 msgid "Ask the Magic 8-Ball"
 msgstr "Vprašaj čarobno kroglo 8"
 
-#: src/whisp/editor.py:399
+#: src/whisp/editor.py:645
 msgid "Insert standard placeholder text"
 msgstr "Vstavi standardno nadomestno besedilo"
 
-#: src/whisp/editor.py:400
+#: src/whisp/editor.py:646
 msgid "Generate a secure 16-char password"
 msgstr "Ustvari varno geslo z 16 znaki"
 
-#: src/whisp/editor.py:401
+#: src/whisp/editor.py:647
 msgid "Generate a standard developer UUID"
 msgstr "Ustvari standardni UUID za razvijalce"
 
-#: src/whisp/editor.py:402
+#: src/whisp/editor.py:648
 msgid "Roll a 20-sided die"
 msgstr "Vrzi 20-stransko kocko"
 
-#: src/whisp/editor.py:403
+#: src/whisp/editor.py:649
 msgid "Roll a d20 die"
 msgstr "Vrzi kocko d20"
 
-#: src/whisp/editor.py:404
+#: src/whisp/editor.py:650
 msgid "Roll 4 d6 dice"
 msgstr "Vrzi 4 kocke d6"
 
-#: src/whisp/editor.py:405
+#: src/whisp/editor.py:651
 msgid "Convert document to uppercase"
 msgstr "Pretvori dokument v velike črke"
 
-#: src/whisp/editor.py:406
+#: src/whisp/editor.py:652
 msgid "Convert document to lowercase"
 msgstr "Pretvori dokument v male črke"
 
-#: src/whisp/editor.py:407
+#: src/whisp/editor.py:653
 msgid "Convert document to sentence case"
 msgstr "Pretvori dokument v velike začetnice"
 
-#: src/whisp/editor.py:408
+#: src/whisp/editor.py:654
 msgid "Convert document to title case"
 msgstr "Pretvori izbor besedila v besede z veliko začetnico"
 
-#: src/whisp/editor.py:409
+#: src/whisp/editor.py:655
 msgid "Capitalize first letter"
 msgstr "Prve črke v velike začetnice"
 
-#: src/whisp/editor.py:410
+#: src/whisp/editor.py:656
 msgid "Strip surrounding quotes"
 msgstr "Odstrani objemajoče narekovaje"
 
-#: src/whisp/editor.py:411
+#: src/whisp/editor.py:657
 msgid "Add text to the end of every line"
 msgstr "Dodaj besedilo na konec vsake vrstice"
 
-#: src/whisp/editor.py:412
+#: src/whisp/editor.py:658
 msgid "Add text to the beginning of every line"
 msgstr "Dodaj besedilo na začetek vsake vrstice"
 
-#: src/whisp/editor.py:413
+#: src/whisp/editor.py:659
 msgid "Find and replace text"
 msgstr "Poišči in zamenjaj besedilo"
 
-#: src/whisp/editor.py:414
+#: src/whisp/editor.py:660
 msgid "Sort lines alphabetically"
 msgstr "Vrstice razvrsti po abecedi"
 
-#: src/whisp/editor.py:415
+#: src/whisp/editor.py:661
 msgid "Sort lines by first number"
 msgstr "Vrstice razvrsti po prvi številki"
 
-#: src/whisp/editor.py:416
+#: src/whisp/editor.py:662
 msgid "Reverse line order"
 msgstr "Preobrni zaporedje vrstic"
 
-#: src/whisp/editor.py:417
+#: src/whisp/editor.py:663
 msgid "Remove empty lines"
 msgstr "Odstrani prazne vrstice"
 
-#: src/whisp/editor.py:418
+#: src/whisp/editor.py:664
 msgid "Remove lines containing text"
 msgstr "Odstrani vrstice, ki vsebujejo besedilo"
 
-#: src/whisp/editor.py:419
+#: src/whisp/editor.py:665
 msgid "Remove lines not containing text"
 msgstr "Odstrani vrstice, ki ne vsebujejo besedila"
 
-#: src/whisp/editor.py:420
+#: src/whisp/editor.py:666
 msgid "Keep only lines containing text"
 msgstr "Ohrani le vrstice, ki vsebujejo besedilo"
 
-#: src/whisp/editor.py:421
+#: src/whisp/editor.py:667
 msgid "Keep only lines not containing text"
 msgstr "Ohrani le vrstice, ki ne vsebujejo besedila"
 
-#: src/whisp/editor.py:422
+#: src/whisp/editor.py:668
 msgid "Trim whitespace from all lines"
 msgstr "Obreži končne presledne znake v vseh vrsticah"
 
-#: src/whisp/editor.py:423
+#: src/whisp/editor.py:669
 msgid "Remove duplicate lines"
 msgstr "Odstrani podvojene vrstice"
 
-#: src/whisp/editor.py:424
+#: src/whisp/editor.py:670
 msgid "Find and group duplicate lines"
 msgstr "Poišči in združi podvojene vrstice"
 
-#: src/whisp/editor.py:425
+#: src/whisp/editor.py:671
 msgid "Convert comma-separated items to list"
 msgstr "Pretvori seznam elementov, ločenih z vejico, v seznam"
 
-#: src/whisp/editor.py:426
+#: src/whisp/editor.py:672
 msgid "Convert commas to custom delimiter"
 msgstr "Pretvori vejice v ločilo po meri"
 
-#: src/whisp/editor.py:427
+#: src/whisp/editor.py:673
 msgid "Convert lines to comma-separated"
 msgstr "Pretvori vrstice v z vejico ločen seznam"
 
-#: src/whisp/editor.py:428
+#: src/whisp/editor.py:674
 msgid "Convert lines to custom delimiter"
 msgstr "Pretvori vrstice v ločilo po meri"
 
-#: src/whisp/editor.py:429
+#: src/whisp/editor.py:675
 msgid "Move checked items to bottom"
 msgstr "Premakni potrjene postavke na dno"
 
-#: src/whisp/editor.py:430
+#: src/whisp/editor.py:676
 msgid "Remove all checked items"
 msgstr "Odstrani vse potrjene predmete"
+
+#: src/whisp/editor.py:680
+msgid "Set a reminder (e.g. @remindme Take out trash at 6pm)"
+msgstr "Nastavite opomnik (npr. @remindme Odnesi smeti ob 18:00)"
 
 #: src/whisp/editor_helpers/editor_expansions.py:288
 msgid "It is certain."
@@ -912,7 +985,12 @@ msgstr "Zamenjaj vse zadetke"
 msgid "No results"
 msgstr "Ni najdenih zadetkov."
 
-#: src/whisp/overview.py:95 src/whisp/overview.py:1333
+#: src/whisp/main.py:213
+#, fuzzy
+msgid "Reminder snoozed for 15 minutes"
+msgstr "Opomnik prestavljen za 15 minut"
+
+#: src/whisp/overview.py:95 src/whisp/overview.py:1320
 msgid "Untitled Note"
 msgstr "Neimenovan zapisek"
 
@@ -937,15 +1015,15 @@ msgstr "Išči po zapiskih"
 msgid "Default"
 msgstr "Privzeto"
 
-#: src/whisp/overview.py:1323 src/whisp/window.py:872
+#: src/whisp/overview.py:1310 src/whisp/window.py:893
 msgid "Cannot delete the default empty note"
 msgstr "Privzetega zapiska ni mogoče izbrisati"
 
-#: src/whisp/overview.py:1335 src/whisp/window.py:883
+#: src/whisp/overview.py:1322 src/whisp/window.py:904
 msgid "Delete Note?"
 msgstr "Ali želite izbrisati zapisek?"
 
-#: src/whisp/overview.py:1336 src/whisp/window.py:884
+#: src/whisp/overview.py:1323 src/whisp/window.py:905
 #, python-brace-format
 msgid ""
 "“{title}” will be moved to the trash. You can undo this with Ctrl+Shift+T."
@@ -953,39 +1031,72 @@ msgstr ""
 "»{title}« bo prestavljen v koš. To lahko razveljavite s tipkami "
 "krmilka+dvigalka+T."
 
-#: src/whisp/overview.py:1339 src/whisp/window.py:887
+#: src/whisp/overview.py:1326 src/whisp/window.py:908
 msgid "Delete"
 msgstr "Izbriši"
+
+#: src/whisp/reminders.py:169
+#, python-brace-format
+msgid "Today, {time}"
+msgstr "Danes, {time}"
+
+#: src/whisp/reminders.py:171
+#, python-brace-format
+msgid "Tomorrow, {time}"
+msgstr "Jutri ob {time}"
+
+#: src/whisp/reminders.py:173
+#, python-brace-format
+msgid "{weekday}, {time}"
+msgstr "{weekday}, {time}"
+
+#: src/whisp/reminders.py:176 src/whisp/reminders.py:178
+#, python-brace-format
+msgid "{date}, {time}"
+msgstr "{date}, {time}"
+
+#: src/whisp/reminders.py:183 src/whisp/reminders.py:211
+#: src/whisp/reminders.py:884
+msgid "Reminder"
+msgstr "Opomnik"
+
+#: src/whisp/reminders.py:883
+msgid "Whisp Reminder"
+msgstr "Opomnik Snopiča"
+
+#: src/whisp/reminders.py:900
+msgid "Snooze 15m"
+msgstr "Dremež, 15 min"
 
 #: src/whisp/text_search.py:104
 msgid "Match out of sync"
 msgstr "Zadetek ni sinhron"
 
-#: src/whisp/window.py:251
+#: src/whisp/window.py:259
 msgid "Notes Overview (Ctrl+O)"
 msgstr "Pregled zapiskov (krmilka+D)"
 
-#: src/whisp/window.py:271
+#: src/whisp/window.py:279
 msgid "Keyboard Shortcuts"
 msgstr "Tipkovne bližnjice"
 
-#: src/whisp/window.py:273
+#: src/whisp/window.py:281
 msgid "About Whisp"
 msgstr "O programu Snopič"
 
-#: src/whisp/window.py:277
+#: src/whisp/window.py:285
 msgid "Donate to Whisp"
 msgstr "Donirajte Snopiču"
 
-#: src/whisp/window.py:535
+#: src/whisp/window.py:559
 msgid "Note pinned"
 msgstr "Zapisek pripet"
 
-#: src/whisp/window.py:566
+#: src/whisp/window.py:596
 msgid "Note Unpinned"
 msgstr "Zapisek odpet"
 
-#: src/whisp/window.py:585
+#: src/whisp/window.py:615
 #, python-brace-format
 msgid ""
 "# 👋 Welcome to Whisp!\n"
@@ -1039,41 +1150,46 @@ msgstr ""
 "\n"
 "🗑️ Pritisnite `krmilka+D`, da izbrišete za zapisek, ko ste ga prebrali!"
 
-#: src/whisp/window.py:696
+#: src/whisp/window.py:714
 #, python-brace-format
 msgid "{version}: Notes Overview & Find/Replace"
 msgstr "{version}: Pregled zapiskov in Najdi/zamenjaj"
 
-#: src/whisp/window.py:697
+#: src/whisp/window.py:715
 msgid "Details"
 msgstr "Podrobnosti"
 
-#: src/whisp/window.py:808
+#: src/whisp/window.py:829
 msgid "Note Copied"
 msgstr "Zapisek kopiran"
 
-#: src/whisp/window.py:835
+#: src/whisp/window.py:856
 msgid "Note moved to front"
 msgstr "Zapisek pomaknjen v ospredje"
 
-#: src/whisp/window.py:934
+#: src/whisp/window.py:958
 msgid "Note deleted"
 msgstr "Beležka izbrisana"
 
-#: src/whisp/window.py:950
+#: src/whisp/window.py:961
+#, fuzzy
+msgid "Note deleted — reminder deactivated"
+msgstr "Beležka izbrisana - opomnik izklopljen"
+
+#: src/whisp/window.py:977
 #, python-brace-format
 msgid "Permanent delete fallback (Error: {error})"
 msgstr "Rezervna možnost trajnega brisanja (napaka: {error})"
 
-#: src/whisp/window.py:952
+#: src/whisp/window.py:979
 #, python-brace-format
 msgid "Failed to delete completely: {error}"
 msgstr "Izbris ni bil v celoti uspešen: {error}"
 
-#: src/whisp/window.py:1366
+#: src/whisp/window.py:1430
 msgid "Entered Slate mode"
 msgstr "Vstop v način klape"
 
-#: src/whisp/window.py:1366
+#: src/whisp/window.py:1430
 msgid "Exited Slate mode"
 msgstr "Izhod iz načina klape"

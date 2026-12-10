@@ -9,7 +9,7 @@ msgstr ""
 "Project-Id-Version: whisp main\n"
 "Report-Msgid-Bugs-To: https://github.com/tanaybhomia/Whisp/issues\n"
 "POT-Creation-Date: 2026-12-09 03:07+0000\n"
-"PO-Revision-Date: 2026-12-10 08:24+0100\n"
+"PO-Revision-Date: 2026-12-10 22:25+0100\n"
 "Last-Translator: Martin Srebotnjak <miles@filmsi.net>\n"
 "Language-Team: Slovenian GNOME Translation Team <gnome-si@googlegroups.com>\n"
 "Language: sl\n"
@@ -542,7 +542,7 @@ msgid "❤ Support Whisp"
 msgstr "❤ Podprite Snopič!"
 
 #: src/whisp/editor.py:349
-#, fuzzy, python-brace-format
+#, python-brace-format
 msgid "Reminder: {due}"
 msgstr "Opomnik: {due}"
 
@@ -986,7 +986,6 @@ msgid "No results"
 msgstr "Ni najdenih zadetkov."
 
 #: src/whisp/main.py:213
-#, fuzzy
 msgid "Reminder snoozed for 15 minutes"
 msgstr "Opomnik prestavljen za 15 minut"
 
@@ -1172,7 +1171,6 @@ msgid "Note deleted"
 msgstr "Beležka izbrisana"
 
 #: src/whisp/window.py:961
-#, fuzzy
 msgid "Note deleted — reminder deactivated"
 msgstr "Beležka izbrisana - opomnik izklopljen"
 

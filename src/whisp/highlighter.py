@@ -1,5 +1,11 @@
 import re
 from gi.repository import Adw, Gdk, GLib, Pango
+from whisp.code_highlighter import (
+    find_code_note_header,
+    find_fenced_code_blocks,
+    get_code_token_colors,
+    tokenize_code,
+)
 from whisp.config import config
 from whisp.reminders import parse_reminder_line
 from whisp.text_search import compile_find_pattern
@@ -33,6 +39,9 @@ class MarkdownHighlighter:
         self.active_match_span = None
         self.active_reminder_lines = set()
         self.reminder_overlays = []
+        self.code_blocks = []
+        self.code_block_overlays = []
+        self.code_note_header = None
         self.create_tags()
         self.buffer.connect("changed", self.on_changed)
         self.buffer.connect("notify::cursor-position", self.on_cursor_moved)
@@ -59,6 +68,7 @@ class MarkdownHighlighter:
         self.tag_checkbox_icon = self.buffer.create_tag("checkbox_icon", weight=Pango.Weight.BOLD, foreground="#aaaaaa")
         self.tag_list_keyword = self.buffer.create_tag("list_keyword", foreground="#b48ead", weight=Pango.Weight.BOLD, pixels_below_lines=32)
         self.tag_paste_keyword = self.buffer.create_tag("paste_keyword", foreground="#b48ead", weight=Pango.Weight.BOLD, pixels_below_lines=32)
+        self.tag_code_keyword = self.buffer.create_tag("code_keyword", foreground="#b48ead", weight=Pango.Weight.BOLD, pixels_below_lines=32)
         self.tag_reminder_draft = self.buffer.create_tag("reminder_draft", foreground="#888888", weight=Pango.Weight.SEMIBOLD)
         self.tag_reminder_keyword = self.buffer.create_tag("reminder_keyword", weight=Pango.Weight.BOLD)
         self.tag_reminder_icon_gap = self.buffer.create_tag("reminder_icon_gap", letter_spacing=25 * Pango.SCALE)
@@ -66,31 +76,54 @@ class MarkdownHighlighter:
         self.tag_reminder_time_draft = self.buffer.create_tag("reminder_time_draft", underline=Pango.Underline.SINGLE)
         self.tag_reminder_set = self.buffer.create_tag("reminder_set")
         self.tag_reminder_completed = self.buffer.create_tag("reminder_completed", strikethrough=True, foreground="#888888")
+
+        # Monospace / Code & Fenced Blocks (blocks inherit editor font family & size)
+        self.tag_code = self.buffer.create_tag("code", family="monospace", background="rgba(128, 128, 128, 0.2)")
+        self.tag_code_block = self.buffer.create_tag("code_block")
+        self.tag_code_block_wysiwyg = self.buffer.create_tag("code_block_wysiwyg", left_margin=44, right_margin=44)
+        self.tag_code_fence = self.buffer.create_tag("code_fence", foreground="#888888")
+        self.tag_code_token_tags = {
+            "comment": self.buffer.create_tag("code_tok_comment", style=Pango.Style.ITALIC),
+            "string": self.buffer.create_tag("code_tok_string"),
+            "keyword": self.buffer.create_tag("code_tok_keyword", weight=Pango.Weight.SEMIBOLD),
+            "function": self.buffer.create_tag("code_tok_function"),
+            "type": self.buffer.create_tag("code_tok_type"),
+            "number": self.buffer.create_tag("code_tok_number"),
+            "decorator": self.buffer.create_tag("code_tok_decorator"),
+        }
+
+        # Link styling
+        self.tag_link = self.buffer.create_tag("link", foreground="#81a1c1", underline=Pango.Underline.SINGLE)
+
+        # Bullet points
+        self.tag_bullet = self.buffer.create_tag("bullet", indent=-15, left_margin=30)
+        self.tag_bullet_bold = self.buffer.create_tag("bullet_bold", weight=Pango.Weight.BOLD)
+
+        # Comments
+        self.tag_comment = self.buffer.create_tag("comment", foreground="#888888", style=Pango.Style.ITALIC)
+
+        # Invisible tag for WYSIWYG
+        self.tag_invisible = self.buffer.create_tag("invisible", invisible=True)
+
+        self.tag_search = self.buffer.create_tag("search_match", background="#f9f06b", foreground="#000000")
+        self.tag_search_active = self.buffer.create_tag("search_match_active", background="#ffbe6f", foreground="#000000")
+
         self.update_accent_colors()
 
     def update_accent_colors(self):
         _, text_rgba = get_system_accent_colors()
         self.tag_reminder_keyword.set_property("foreground-rgba", text_rgba)
         self.tag_reminder_time.set_property("foreground-rgba", text_rgba)
-        
-        # Link styling
-        self.tag_link = self.buffer.create_tag("link", foreground="#81a1c1", underline=Pango.Underline.SINGLE)
-        
-        # Monospace / Code
-        self.tag_code = self.buffer.create_tag("code", family="monospace", background="rgba(128, 128, 128, 0.2)")
-        
-        # Bullet points
-        self.tag_bullet = self.buffer.create_tag("bullet", indent=-15, left_margin=30)
-        self.tag_bullet_bold = self.buffer.create_tag("bullet_bold", weight=Pango.Weight.BOLD)
-        
-        # Comments
-        self.tag_comment = self.buffer.create_tag("comment", foreground="#888888", style=Pango.Style.ITALIC)
-        
-        # Invisible tag for WYSIWYG
-        self.tag_invisible = self.buffer.create_tag("invisible", invisible=True)
-
-        self.tag_search = self.buffer.create_tag("search_match", background="#f9f06b", foreground="#000000")
-        self.tag_search_active = self.buffer.create_tag("search_match_active", background="#ffbe6f", foreground="#000000")
+        is_dark = False
+        try:
+            is_dark = bool(Adw.StyleManager.get_default().get_dark())
+        except Exception:
+            pass
+        code_theme = config.get("code_theme", "adwaita")
+        for cat, color_hex in get_code_token_colors(is_dark, theme=code_theme).items():
+            tag = self.tag_code_token_tags.get(cat)
+            if tag is not None:
+                tag.set_property("foreground", color_hex)
 
     def set_search_term(
         self,
@@ -195,10 +228,59 @@ class MarkdownHighlighter:
         else:
             wysiwyg = config.get("wysiwyg_mode", False)
 
+        self.code_note_header = find_code_note_header(text)
+        default_lang = (config.get("default_code_language", "") or "").strip()
+
+        if self.code_note_header is not None:
+            hdr = self.code_note_header
+            self.code_blocks = []
+            self.code_block_overlays = []
+            self.divider_offsets = []
+            self.reminder_overlays = []
+
+            hdr_start_iter = self.buffer.get_iter_at_offset(hdr.hash_start)
+            hdr_end_iter = self.buffer.get_iter_at_offset(hdr.header_end)
+            self.buffer.apply_tag(self.tag_code_keyword, hdr_start_iter, hdr_end_iter)
+            if wysiwyg and hdr.hash_end > hdr.hash_start and not (0 <= cursor_offset <= hdr.header_end):
+                hash_end_iter = self.buffer.get_iter_at_offset(hdr.hash_end)
+                self.buffer.apply_tag(self.tag_invisible, hdr_start_iter, hash_end_iter)
+
+            if len(text) > hdr.body_start:
+                body_start_iter = self.buffer.get_iter_at_offset(hdr.body_start)
+                self.buffer.apply_tag(self.tag_code_block, body_start_iter, end)
+                code_lang = hdr.language or default_lang
+                for ts, te, cat in tokenize_code(text[hdr.body_start:], code_lang):
+                    tok_tag = self.tag_code_token_tags.get(cat)
+                    if tok_tag is not None and te > ts:
+                        s_iter = self.buffer.get_iter_at_offset(hdr.body_start + ts)
+                        e_iter = self.buffer.get_iter_at_offset(hdr.body_start + te)
+                        self.buffer.apply_tag(tok_tag, s_iter, e_iter)
+
+            if self.editor and hasattr(self.editor, 'divider_layer'):
+                self.editor.divider_layer.queue_draw()
+            self.highlight_search()
+            return False
+
+        self.code_blocks = find_fenced_code_blocks(text)
+        self.code_block_overlays = []
+
+        def _in_fenced_block(s_off: int, e_off: int) -> bool:
+            return any(not (e_off <= b.fence_start or s_off >= b.block_end) for b in self.code_blocks)
+
+        inline_code_spans: list[tuple[int, int]] = []
+        for m in re.finditer(r'(`)([^`\n]+?)(`)', text):
+            if not _in_fenced_block(m.start(), m.end()):
+                inline_code_spans.append(m.span())
+
+        def _in_inline_code(s_off: int, e_off: int) -> bool:
+            return any(not (e_off <= cs or s_off >= ce) for cs, ce in inline_code_spans)
+
         self.divider_offsets = []
         if wysiwyg:
             for m in re.finditer(r'^---[ \t]*$', text, re.MULTILINE):
                 start_offset, end_offset = m.span()
+                if _in_fenced_block(start_offset, end_offset):
+                    continue
                 if not (start_offset <= cursor_offset <= end_offset):
                     start_iter = self.buffer.get_iter_at_offset(start_offset)
                     end_iter = self.buffer.get_iter_at_offset(end_offset)
@@ -209,6 +291,8 @@ class MarkdownHighlighter:
         
         # Apply headings (e.g. # Heading)
         for m in re.finditer(r'^(#{1,6}\s+)(.*)$', text, re.MULTILINE):
+            if _in_fenced_block(m.start(), m.end()):
+                continue
             level = len(m.group(1).strip())
             start_iter = self.buffer.get_iter_at_offset(m.start())
             hash_end = self.buffer.get_iter_at_offset(m.end(1))
@@ -237,17 +321,23 @@ class MarkdownHighlighter:
 
         # Apply standalone module keywords anywhere in the note (e.g. paste on a new line)
         for m in re.finditer(r'^[ \t]*:{0,2}paste(?:[ \t]*:[^\n]*|[ \t]+[^\n]*|[ \t]*)?$', text, re.MULTILINE | re.IGNORECASE):
+            if _in_fenced_block(m.start(), m.end()):
+                continue
             s_iter = self.buffer.get_iter_at_offset(m.start())
             e_iter = self.buffer.get_iter_at_offset(m.end())
             self.buffer.apply_tag(self.tag_paste_keyword, s_iter, e_iter)
 
         for m in re.finditer(r'^[ \t]*list(?:[ \t]*:[^\n]*|[ \t]+[^\n]*|[ \t]*)?$', text, re.MULTILINE | re.IGNORECASE):
+            if _in_fenced_block(m.start(), m.end()):
+                continue
             s_iter = self.buffer.get_iter_at_offset(m.start())
             e_iter = self.buffer.get_iter_at_offset(m.end())
             self.buffer.apply_tag(self.tag_list_keyword, s_iter, e_iter)
             
         # Apply bullet points (- item or * item) and numbered lists (1. item)
         for m in re.finditer(r'^(\s*(?:[-*+]|\d+\.)\s+)(.*)$', text, re.MULTILINE):
+            if _in_fenced_block(m.start(), m.end()):
+                continue
             start_iter = self.buffer.get_iter_at_offset(m.start())
             bullet_end_iter = self.buffer.get_iter_at_offset(m.start() + len(m.group(1)))
             if wysiwyg:
@@ -256,6 +346,8 @@ class MarkdownHighlighter:
             
         # Apply bold (**text**)
         for m in re.finditer(r'(?<!\\)(\*\*)(.*?)(?<!\\)(\*\*)', text):
+            if _in_fenced_block(m.start(), m.end()) or _in_inline_code(m.start(), m.end()):
+                continue
             start_iter = self.buffer.get_iter_at_offset(m.start())
             end_iter = self.buffer.get_iter_at_offset(m.end())
             self.buffer.apply_tag(self.tag_bold, start_iter, end_iter)
@@ -265,6 +357,8 @@ class MarkdownHighlighter:
             
         # Apply italic (*text*)
         for m in re.finditer(r'(?<!\\)(?<!\*)(\*)([^\s\*\n]|(?:[^\s\*\n](?:[^\*\n\\]|\\.)*?[^\s\*\n]))(?<!\\)(\*)(?!\*)', text):
+            if _in_fenced_block(m.start(), m.end()) or _in_inline_code(m.start(), m.end()):
+                continue
             start_iter = self.buffer.get_iter_at_offset(m.start())
             end_iter = self.buffer.get_iter_at_offset(m.end())
             self.buffer.apply_tag(self.tag_italic, start_iter, end_iter)
@@ -274,6 +368,8 @@ class MarkdownHighlighter:
             
         # Apply underline (<u>text</u>)
         for m in re.finditer(r'(<u>)(.*?)(</u>)', text):
+            if _in_fenced_block(m.start(), m.end()) or _in_inline_code(m.start(), m.end()):
+                continue
             start_iter = self.buffer.get_iter_at_offset(m.start())
             end_iter = self.buffer.get_iter_at_offset(m.end())
             self.buffer.apply_tag(self.tag_underline, start_iter, end_iter)
@@ -283,6 +379,8 @@ class MarkdownHighlighter:
                 
         # Apply underline (_text_)
         for m in re.finditer(r'(?<!\w)(_+)([^\n]+?)(\1)(?!\w)', text):
+            if _in_fenced_block(m.start(), m.end()) or _in_inline_code(m.start(), m.end()):
+                continue
             start_iter = self.buffer.get_iter_at_offset(m.start())
             end_iter = self.buffer.get_iter_at_offset(m.end())
             self.buffer.apply_tag(self.tag_underline, start_iter, end_iter)
@@ -292,6 +390,8 @@ class MarkdownHighlighter:
             
         # Apply strikethrough (~~text~~), muting completed @remindme lines like checked tasks
         for m in re.finditer(r'(~~)(.*?)(~~)', text):
+            if _in_fenced_block(m.start(), m.end()) or _in_inline_code(m.start(), m.end()):
+                continue
             start_iter = self.buffer.get_iter_at_offset(m.start())
             end_iter = self.buffer.get_iter_at_offset(m.end())
             if m.group(2).lstrip().lower().startswith("@remindme"):
@@ -303,6 +403,8 @@ class MarkdownHighlighter:
             
         # Apply checkboxes (☐, ☑, - [ ], - [x])
         for m in re.finditer(r"^(\s*)([☐☑]|[-*+]\s*\[[ xX]\])\s*(.*)$", text, re.MULTILINE):
+            if _in_fenced_block(m.start(), m.end()):
+                continue
             box_start = self.buffer.get_iter_at_offset(m.start(2))
             box_end = self.buffer.get_iter_at_offset(m.end(2))
             line_end = self.buffer.get_iter_at_offset(m.end(3))
@@ -315,6 +417,8 @@ class MarkdownHighlighter:
 
         # Apply link formatting for Markdown links [text](url)
         for m in re.finditer(r'\[(.*?)\]\((.*?)\)', text):
+            if _in_fenced_block(m.start(), m.end()) or _in_inline_code(m.start(), m.end()):
+                continue
             text_start = self.buffer.get_iter_at_offset(m.start(1))
             text_end = self.buffer.get_iter_at_offset(m.end(1))
             self.buffer.apply_tag(self.tag_link, text_start, text_end)
@@ -334,12 +438,16 @@ class MarkdownHighlighter:
 
         # Apply link formatting for bare URLs
         for m in re.finditer(r'(?<!\()https?://[^\s]+', text):
+            if _in_fenced_block(m.start(), m.end()) or _in_inline_code(m.start(), m.end()):
+                continue
             start_iter = self.buffer.get_iter_at_offset(m.start())
             end_iter = self.buffer.get_iter_at_offset(m.end())
             self.buffer.apply_tag(self.tag_link, start_iter, end_iter)
 
-        # Apply code (`text`)
-        for m in re.finditer(r'(`)(.*?)(`)', text):
+        # Apply inline code (`text`) outside fenced code blocks
+        for m in re.finditer(r'(`)([^`\n]+?)(`)', text):
+            if _in_fenced_block(m.start(), m.end()):
+                continue
             if wysiwyg and not (m.start() <= cursor_offset <= m.end()):
                 # Hide opening backtick
                 start_iter = self.buffer.get_iter_at_offset(m.start(1))
@@ -360,9 +468,68 @@ class MarkdownHighlighter:
                 start_iter = self.buffer.get_iter_at_offset(m.start())
                 end_iter = self.buffer.get_iter_at_offset(m.end())
                 self.buffer.apply_tag(self.tag_code, start_iter, end_iter)
+
+        # Apply fenced code block styling and syntax highlighting
+        if wysiwyg and self.textview is not None:
+            pad_left = int(self.textview.get_left_margin()) + 12
+            pad_right = int(self.textview.get_right_margin()) + 12
+            self.tag_code_block_wysiwyg.set_property("left-margin", pad_left)
+            self.tag_code_block_wysiwyg.set_property("right-margin", pad_right)
+
+        for block in self.code_blocks:
+            b_start_iter = self.buffer.get_iter_at_offset(block.fence_start)
+            b_end_iter = self.buffer.get_iter_at_offset(block.block_end)
+            self.buffer.apply_tag(self.tag_code_block, b_start_iter, b_end_iter)
+            if wysiwyg:
+                self.buffer.apply_tag(self.tag_code_block_wysiwyg, b_start_iter, b_end_iter)
+
+            open_end_iter = self.buffer.get_iter_at_offset(block.fence_line_end)
+            self.buffer.apply_tag(self.tag_code_fence, b_start_iter, open_end_iter)
+
+            if block.closed:
+                close_start_iter = self.buffer.get_iter_at_offset(block.close_line_start)
+                self.buffer.apply_tag(self.tag_code_fence, close_start_iter, b_end_iter)
+
+            cursor_inside = block.fence_start <= cursor_offset <= block.block_end
+            fence_hidden = bool(wysiwyg and block.closed and not cursor_inside)
+            if fence_hidden:
+                # Keep the opening newline visible so the language/Copy header row stays crisp.
+                self.buffer.apply_tag(self.tag_invisible, b_start_iter, open_end_iter)
+                hide_close_from = max(block.fence_line_end + 1, block.close_line_start - 1)
+                self.buffer.apply_tag(
+                    self.tag_invisible,
+                    self.buffer.get_iter_at_offset(hide_close_from),
+                    b_end_iter,
+                )
+
+            effective_lang = block.language or default_lang
+            if block.code_end > block.code_start:
+                code_str = text[block.code_start:block.code_end]
+                for ts, te, cat in tokenize_code(code_str, effective_lang):
+                    tok_tag = self.tag_code_token_tags.get(cat)
+                    if tok_tag is not None and te > ts:
+                        s_iter = self.buffer.get_iter_at_offset(block.code_start + ts)
+                        e_iter = self.buffer.get_iter_at_offset(block.code_start + te)
+                        self.buffer.apply_tag(tok_tag, s_iter, e_iter)
+
+            if wysiwyg:
+                self.code_block_overlays.append(
+                    (
+                        block.fence_start,
+                        block.fence_line_end,
+                        block.code_start,
+                        block.code_end,
+                        block.block_end,
+                        effective_lang,
+                        block.closed,
+                        fence_hidden,
+                    )
+                )
             
-        # Apply comments (// text)
+        # Apply comments (// text) outside fenced code blocks
         for m in re.finditer(r'^(\s*(?:[☐☑]\s*)?//)(.*)$', text, re.MULTILINE):
+            if _in_fenced_block(m.start(), m.end()):
+                continue
             start_iter = self.buffer.get_iter_at_offset(m.start())
             end_iter = self.buffer.get_iter_at_offset(m.end())
             self.buffer.apply_tag(self.tag_comment, start_iter, end_iter)
@@ -370,6 +537,8 @@ class MarkdownHighlighter:
         # Apply @remindme keyword highlight, inline time span highlight, and pill overlay offsets
         self.reminder_overlays = []
         for m in re.finditer(r'^([ \t]*)(@remindme)\b([^\n]*)$', text, re.MULTILINE | re.IGNORECASE):
+            if _in_fenced_block(m.start(), m.end()):
+                continue
             line_text = m.group(0)
             kw_start = self.buffer.get_iter_at_offset(m.start(2))
             kw_end = self.buffer.get_iter_at_offset(m.end(2))

@@ -18,9 +18,23 @@ class EditorListMixin:
         start_iter = self.buffer.get_start_iter()
         end_iter = self.buffer.get_end_iter()
         text = self.buffer.get_text(start_iter, end_iter, True)
+
+        from whisp.code_highlighter import find_code_note_header, find_fenced_code_blocks
+        if find_code_note_header(text) is not None:
+            return
+        blocks = find_fenced_code_blocks(text)
+
+        def _in_block(s_off: int, e_off: int) -> bool:
+            return any(not (e_off <= b.fence_start or s_off >= b.block_end) for b in blocks)
         
-        m_empty = list(re.finditer(r"^(\s*)([-*+])\s*\[\s*\](\s?)", text, re.MULTILINE))
-        m_checked = list(re.finditer(r"^(\s*)([-*+])\s*\[[xX]\](\s?)", text, re.MULTILINE))
+        m_empty = [
+            m for m in re.finditer(r"^(\s*)([-*+])\s*\[\s*\](\s?)", text, re.MULTILINE)
+            if not _in_block(m.start(), m.end())
+        ]
+        m_checked = [
+            m for m in re.finditer(r"^(\s*)([-*+])\s*\[[xX]\](\s?)", text, re.MULTILINE)
+            if not _in_block(m.start(), m.end())
+        ]
         
         if not m_empty and not m_checked:
             return
@@ -201,12 +215,29 @@ class EditorListMixin:
             self.buffer.end_user_action()
         return True
 
+    def _cursor_in_code_block(self) -> bool:
+        from whisp.code_highlighter import find_code_note_header, find_fenced_code_blocks
+        cursor_offset = self.buffer.get_iter_at_mark(self.buffer.get_insert()).get_offset()
+        start, end = self.buffer.get_bounds()
+        text = self.buffer.get_text(start, end, True)
+        hdr = find_code_note_header(text)
+        if hdr is not None and cursor_offset >= hdr.body_start:
+            return True
+        blocks = find_fenced_code_blocks(text)
+        return any(b.code_start <= cursor_offset <= b.close_line_start for b in blocks)
+
     def handle_tab(self):
         insert_mark = self.buffer.get_insert()
         cursor_iter = self.buffer.get_iter_at_mark(insert_mark)
         cursor_offset = cursor_iter.get_line_offset()
         line_start = cursor_iter.copy()
         line_start.set_line_offset(0)
+
+        if self._cursor_in_code_block():
+            if self.buffer.get_has_selection():
+                self.buffer.delete_selection(True, True)
+            self.buffer.insert_at_cursor("    ")
+            return True
 
         line_end = cursor_iter.copy()
         if not line_end.ends_line():
@@ -271,7 +302,8 @@ class EditorListMixin:
             del_iter = line_start.copy()
             del_iter.forward_chars(spaces_to_remove)
             self.buffer.delete(line_start, del_iter)
-            self.recalculate_list_number(line_start)
+            if not self._cursor_in_code_block():
+                self.recalculate_list_number(line_start)
             return True
         return False
 
@@ -281,6 +313,9 @@ class EditorListMixin:
 
         start_iter, end_iter = self.buffer.get_bounds()
         text = self.buffer.get_text(start_iter, end_iter, True)
+        from whisp.code_highlighter import find_code_note_header
+        if find_code_note_header(text) is not None:
+            return
         if not re.search(r'^\s*\d+\.[ \t]', text, re.MULTILINE):
             return
 
@@ -425,6 +460,8 @@ class EditorListMixin:
         return bool(re.match(r'^(#{1,6}\s*)?list(\s*[:\s].*)?$', first_line))
 
     def handle_return(self):
+        if self._cursor_in_code_block():
+            return False
         insert_mark = self.buffer.get_insert()
         cursor_iter = self.buffer.get_iter_at_mark(insert_mark)
         

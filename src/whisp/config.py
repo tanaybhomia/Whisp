@@ -49,6 +49,8 @@ class Config:
             "data_dir": str(Path(GLib.get_user_data_dir()) / "whisp" / "notes"),
             "font_name": "Monospace 11",
             "paper_theme": "blank",
+            "code_theme": "adwaita",
+            "default_code_language": "",
             "confirm_delete": True,
             "color_scheme": "system",
             "startup_behavior": "last_note",

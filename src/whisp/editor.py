@@ -6,13 +6,20 @@ import gettext
 import locale
 from pathlib import Path
 import weakref
-from gi.repository import Gtk, GLib, Gdk, Adw, Graphene, Pango
+import gi
+gi.require_version("PangoCairo", "1.0")
+from gi.repository import Gtk, GLib, Gdk, Adw, Graphene, Pango, PangoCairo
 import threading
 
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from whisp.window import WhispWindow
 
+from whisp.code_highlighter import (
+    find_code_note_header,
+    find_fenced_code_blocks,
+    format_language_label,
+)
 from whisp.config import config
 from whisp.highlighter import MarkdownHighlighter, get_system_accent_colors
 from whisp.text_search import body_match_offsets
@@ -76,6 +83,10 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
         self.reminder_manager = reminder_manager
         self._reminder_sync_timeout_id = 0
         self._updating_reminder_strike = False
+        self._code_copy_rects = []
+        self._copied_code_span = None
+        self._copy_reset_timeout_id = 0
+        self._hovering_copy_rect = None
         self.last_toast_message = None
         self.highlighter = MarkdownHighlighter(self.buffer, editor=self)
         self._connect_style_manager()
@@ -152,6 +163,11 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
         add_sc(Gdk.KEY_BackSpace, Gdk.ModifierType.CONTROL_MASK, on_ctrl_backspace)
         add_sc(Gdk.KEY_numbersign, 0, on_hash)
         
+        def cb_copy(w, a):
+            return self.handle_code_copy_shortcut()
+        add_sc(Gdk.KEY_c, Gdk.ModifierType.CONTROL_MASK, cb_copy)
+        add_sc(Gdk.KEY_C, Gdk.ModifierType.CONTROL_MASK, cb_copy)
+
         def cb_paste(w, a):
             self.handle_smart_paste()
             return True
@@ -239,6 +255,8 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
         margin = 14 if compact else 32
         self.textview.set_left_margin(margin)
         self.textview.set_right_margin(margin)
+        if hasattr(self, "highlighter"):
+            self.highlighter.highlight()
 
     def on_autocomplete_row_activated(self, listbox, row):
         if hasattr(row, 'cmd_match'):
@@ -256,7 +274,73 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
             elif alloc.y + alloc.height > adj.get_value() + adj.get_page_size():
                 adj.set_value(alloc.y + alloc.height - adj.get_page_size())
 
+    def _textview_point_to_overlay(self, x: float, y: float) -> tuple[float, float]:
+        if hasattr(self.textview, "compute_point"):
+            pt = Graphene.Point()
+            pt.init(float(x), float(y))
+            ok, out = self.textview.compute_point(self.divider_layer, pt)
+            if ok:
+                return float(out.x), float(out.y)
+        return float(x), float(y)
+
+    def _find_copy_rect_at(self, tx: float, ty: float):
+        ox, oy = self._textview_point_to_overlay(tx, ty)
+        for rect in self._code_copy_rects:
+            rx, ry, rw, rh, cs, ce = rect
+            if rx <= ox <= rx + rw and ry <= oy <= ry + rh:
+                return rect
+        return None
+
+    def handle_code_copy_shortcut(self) -> bool:
+        """With no selection inside a code block or code note, Ctrl+C copies its code."""
+        if self.buffer.get_has_selection():
+            return False
+        cursor_offset = self.buffer.get_iter_at_mark(self.buffer.get_insert()).get_offset()
+        start, end = self.buffer.get_bounds()
+        text = self.buffer.get_text(start, end, True)
+
+        for b in find_fenced_code_blocks(text):
+            if b.fence_start <= cursor_offset <= b.block_end:
+                if b.code_end > b.code_start:
+                    self._copy_code_block_span(b.code_start, b.code_end)
+                else:
+                    self.textview.get_clipboard().set("")
+                    self._show_reminder_toast(_("Code copied"))
+                return True
+
+        hdr = find_code_note_header(text)
+        if hdr is not None and cursor_offset >= hdr.body_start:
+            self._copy_code_block_span(hdr.body_start, len(text))
+            return True
+
+        return False
+
+    def _copy_code_block_span(self, cs: int, ce: int):
+        start_iter = self.buffer.get_iter_at_offset(cs)
+        end_iter = self.buffer.get_iter_at_offset(ce)
+        code_text = self.buffer.get_text(start_iter, end_iter, True)
+        self.textview.get_clipboard().set(code_text)
+        self._copied_code_span = (cs, ce)
+        if self._copy_reset_timeout_id:
+            GLib.source_remove(self._copy_reset_timeout_id)
+
+        def _reset_copied():
+            self._copy_reset_timeout_id = 0
+            self._copied_code_span = None
+            self.divider_layer.queue_draw()
+            return False
+
+        self._copy_reset_timeout_id = GLib.timeout_add(1200, _reset_copied)
+        self.divider_layer.queue_draw()
+        self._show_reminder_toast(_("Code copied"))
+
     def on_click_pressed(self, gesture, n_press, x, y):
+        hit = self._find_copy_rect_at(x, y)
+        if hit is not None:
+            gesture.set_state(Gtk.EventSequenceState.CLAIMED)
+            self._copy_code_block_span(hit[4], hit[5])
+            return
+
         state = gesture.get_current_event_state()
         if state & Gdk.ModifierType.CONTROL_MASK:
             window_x = int(x)
@@ -314,8 +398,15 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
             
         is_ctrl = bool(self.last_mouse_state & Gdk.ModifierType.CONTROL_MASK)
         should_be_pointer = False
-        
-        if is_ctrl:
+
+        copy_hit = self._find_copy_rect_at(self.last_mouse_x, self.last_mouse_y)
+        if copy_hit != self._hovering_copy_rect:
+            self._hovering_copy_rect = copy_hit
+            self.divider_layer.queue_draw()
+        if copy_hit is not None:
+            should_be_pointer = True
+
+        if not should_be_pointer and is_ctrl:
             buffer_x, buffer_y = self.textview.window_to_buffer_coords(
                 Gtk.TextWindowType.WIDGET, int(self.last_mouse_x), int(self.last_mouse_y)
             )
@@ -331,6 +422,9 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
             self.is_pointer_cursor = False
 
     def on_query_reminder_tooltip(self, _widget, x, y, keyboard_mode, tooltip):
+        if not keyboard_mode and self._find_copy_rect_at(x, y) is not None:
+            tooltip.set_text(_("Copy code"))
+            return True
         if keyboard_mode:
             cursor_iter = self.buffer.get_iter_at_mark(self.buffer.get_insert())
         else:
@@ -496,16 +590,16 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
         return float(wx), float(wy)
 
     @staticmethod
-    def _draw_alarm_symbolic(area, cr, x, y, size, rgba):
+    def _draw_symbolic_icon(area, cr, icon_name, x, y, size, rgba):
         display = Gdk.Display.get_default()
         if display is None:
             return
         icon_theme = Gtk.IconTheme.get_for_display(display)
-        if icon_theme is None or not icon_theme.has_icon("alarm-symbolic"):
+        if icon_theme is None or not icon_theme.has_icon(icon_name):
             return
         scale = max(1, int(area.get_scale_factor() or 1))
         paintable = icon_theme.lookup_icon(
-            "alarm-symbolic",
+            icon_name,
             None,
             int(size),
             scale,
@@ -527,7 +621,125 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
     def draw_dividers(self, area, cr, width, height):
         if not hasattr(self, 'highlighter'):
             return
+        self._code_copy_rects = []
         visible = self.textview.get_visible_rect()
+
+        if hasattr(self.textview, "get_color"):
+            fg_rgba = self.textview.get_color()
+        else:
+            fg_rgba = Gdk.RGBA()
+            fg_rgba.parse("#888888")
+
+        pill_rgba, text_rgba = get_system_accent_colors()
+        is_dark = False
+        try:
+            is_dark = bool(Adw.StyleManager.get_default().get_dark())
+        except Exception:
+            pass
+        is_wysiwyg = self.is_wysiwyg_enabled() if hasattr(self, "is_wysiwyg_enabled") else False
+
+        # Draw GNOME Adwaita code cards, language pill, and Copy button in WYSIWYG mode only
+        if is_wysiwyg:
+            margin_left = float(self.textview.get_left_margin())
+            margin_right = float(self.textview.get_right_margin())
+            for block_info in getattr(self.highlighter, "code_block_overlays", []):
+                fence_start, fence_line_end, code_start, code_end, block_end, language, _closed, fence_hidden = block_info
+                top_iter = self.buffer.get_iter_at_offset(fence_start)
+                top_rect = self.textview.get_iter_location(top_iter)
+                _tx, top_y = self._buffer_point_to_overlay(area, top_rect.x, top_rect.y)
+
+                bot_off = max(code_start, code_end) if (fence_hidden and code_end >= code_start) else block_end
+                bot_iter = self.buffer.get_iter_at_offset(bot_off)
+                bot_rect = self.textview.get_iter_location(bot_iter)
+                _bx, bot_y = self._buffer_point_to_overlay(area, bot_rect.x, bot_rect.y)
+                bot_bottom = bot_y + float(bot_rect.height)
+
+                if bot_bottom < -12 or top_y > height + 12:
+                    continue
+
+                card_x = margin_left
+                card_w = max(80.0, float(width) - margin_left - margin_right)
+                card_y = top_y - 3.0
+                card_h = max(28.0, bot_bottom - top_y + 8.0)
+
+                self._draw_rounded_rect(cr, card_x, card_y, card_w, card_h, 12.0)
+                if is_dark:
+                    cr.set_source_rgba(1.0, 1.0, 1.0, 0.045)
+                else:
+                    cr.set_source_rgba(0.0, 0.0, 0.0, 0.025)
+                cr.fill_preserve()
+                cr.set_line_width(1.0)
+                if is_dark:
+                    cr.set_source_rgba(1.0, 1.0, 1.0, 0.11)
+                else:
+                    cr.set_source_rgba(0.0, 0.0, 0.0, 0.11)
+                cr.stroke()
+
+                header_h = float(top_rect.height)
+
+                if fence_hidden and language:
+                    pretty_lang = format_language_label(language)
+                    layout = PangoCairo.create_layout(cr)
+                    lbl_desc = Pango.FontDescription.from_string("Sans 9")
+                    lbl_desc.set_weight(Pango.Weight.SEMIBOLD)
+                    layout.set_font_description(lbl_desc)
+                    layout.set_text(pretty_lang, -1)
+                    _ink, logical = layout.get_pixel_extents()
+                    badge_pad_x = 8.0
+                    badge_h = max(18.0, min(22.0, float(logical.height) + 4.0))
+                    badge_w = float(logical.width) + badge_pad_x * 2.0
+                    badge_x = card_x + 12.0
+                    badge_y = top_y + (header_h - badge_h) / 2.0
+
+                    self._draw_rounded_rect(cr, badge_x, badge_y, badge_w, badge_h, 6.0)
+                    cr.set_source_rgba(fg_rgba.red, fg_rgba.green, fg_rgba.blue, 0.06)
+                    cr.fill()
+
+                    cr.move_to(badge_x + badge_pad_x, badge_y + (badge_h - float(logical.height)) / 2.0)
+                    cr.set_source_rgba(fg_rgba.red, fg_rgba.green, fg_rgba.blue, 0.70)
+                    PangoCairo.show_layout(cr, layout)
+
+                if code_end > code_start:
+                    hit_w = 26.0
+                    hit_h = max(22.0, min(26.0, header_h + 2.0))
+                    hit_x = card_x + card_w - hit_w - 8.0
+                    hit_y = top_y + (header_h - hit_h) / 2.0
+                    is_copied = self._copied_code_span == (code_start, code_end)
+                    is_hovered = (
+                        self._hovering_copy_rect is not None
+                        and self._hovering_copy_rect[4] == code_start
+                        and self._hovering_copy_rect[5] == code_end
+                    )
+                    self._draw_rounded_rect(cr, hit_x, hit_y, hit_w, hit_h, 6.0)
+                    if is_copied:
+                        cr.set_source_rgba(pill_rgba.red, pill_rgba.green, pill_rgba.blue, 0.18)
+                        cr.fill_preserve()
+                        cr.set_line_width(1.0)
+                        cr.set_source_rgba(pill_rgba.red, pill_rgba.green, pill_rgba.blue, 0.35)
+                        cr.stroke()
+                    elif is_hovered:
+                        cr.set_source_rgba(fg_rgba.red, fg_rgba.green, fg_rgba.blue, 0.11)
+                        cr.fill()
+                    else:
+                        cr.set_source_rgba(fg_rgba.red, fg_rgba.green, fg_rgba.blue, 0.05)
+                        cr.fill()
+
+                    icon_size = 14
+                    icon_x = hit_x + (hit_w - icon_size) / 2.0
+                    icon_y = hit_y + (hit_h - icon_size) / 2.0
+                    icon_name = "object-select-symbolic" if is_copied else "edit-copy-symbolic"
+                    if is_copied:
+                        icon_rgba = text_rgba
+                    else:
+                        icon_rgba = Gdk.RGBA(
+                            red=fg_rgba.red,
+                            green=fg_rgba.green,
+                            blue=fg_rgba.blue,
+                            alpha=0.90 if is_hovered else 0.65,
+                        )
+                    self._draw_symbolic_icon(area, cr, icon_name, icon_x, icon_y, icon_size, icon_rgba)
+                    self._code_copy_rects.append((hit_x, hit_y, hit_w, hit_h, code_start, code_end))
+
         cr.set_source_rgba(0.5, 0.5, 0.5, 0.6)
         cr.set_line_width(1)
         for offset in getattr(self.highlighter, 'divider_offsets', []):
@@ -543,7 +755,6 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
         if not overlays:
             return
 
-        pill_rgba, text_rgba = get_system_accent_colors()
         for entry in overlays:
             kw_start_off, kw_end_off = entry[0], entry[1]
             has_icon_gap = entry[2] if len(entry) > 2 else False
@@ -575,7 +786,7 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
                 if has_icon_gap:
                     icon_x = x2 + 4.0
                     icon_y = y1 + (line_h - icon_size) / 2.0
-                    self._draw_alarm_symbolic(area, cr, icon_x, icon_y, icon_size, text_rgba)
+                    self._draw_symbolic_icon(area, cr, "alarm-symbolic", icon_x, icon_y, icon_size, text_rgba)
 
     def is_wysiwyg_enabled(self):
         scope = config.get("wysiwyg_scope", "global")
@@ -850,9 +1061,12 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
                         
                 if self.handle_expansion("\n"):
                     return True
-                if self.handle_reminder_return():
+                in_code = self._cursor_in_code_block()
+                if not in_code and self.handle_reminder_return():
                     return True
-                if self.handle_paste_return():
+                if self.handle_code_block_return():
+                    return True
+                if not in_code and self.handle_paste_return():
                     return True
                 return self.handle_return()
             
@@ -882,6 +1096,60 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
             if self.handle_expansion(" "):
                 return True
             
+        return False
+
+    def handle_code_block_return(self) -> bool:
+        """Auto-close new fenced blocks on Enter and preserve indentation inside code blocks."""
+        insert_mark = self.buffer.get_insert()
+        cursor_iter = self.buffer.get_iter_at_mark(insert_mark)
+        cursor_offset = cursor_iter.get_offset()
+        line_start = cursor_iter.copy()
+        line_start.set_line_offset(0)
+        line_before_cursor = self.buffer.get_text(line_start, cursor_iter, False)
+        line_end = cursor_iter.copy()
+        if not line_end.ends_line():
+            line_end.forward_to_line_end()
+        full_line = self.buffer.get_text(line_start, line_end, False)
+
+        # Ensure blocks and code note headers are fresh even before idle highlighter runs.
+        start, end = self.buffer.get_bounds()
+        text = self.buffer.get_text(start, end, True)
+        hdr = find_code_note_header(text)
+        if hdr is not None and cursor_offset >= hdr.body_start:
+            m_ind = re.match(r"^([ \t]*)", line_before_cursor)
+            indent = m_ind.group(1) if m_ind else ""
+            trimmed = line_before_cursor.rstrip()
+            if trimmed.endswith(":") or trimmed.endswith("{"):
+                indent += "    "
+            self.buffer.insert_at_cursor(f"\n{indent}")
+            self.textview.scroll_to_mark(self.buffer.get_insert(), 0.05, False, 0.0, 0.0)
+            return True
+
+        blocks = find_fenced_code_blocks(text)
+
+        for b in blocks:
+            if b.fence_start <= cursor_offset <= b.fence_line_end and not b.closed and cursor_offset == b.fence_line_end:
+                m = re.match(r"^([ \t]*)(`{3,}|~{3,})", full_line)
+                if m:
+                    indent, fence = m.group(1), m.group(2)
+                    self.buffer.begin_user_action()
+                    try:
+                        self.buffer.insert_at_cursor(f"\n{indent}\n{indent}{fence}")
+                        mid = self.buffer.get_iter_at_offset(cursor_offset + 1 + len(indent))
+                        self.buffer.place_cursor(mid)
+                    finally:
+                        self.buffer.end_user_action()
+                    self.textview.scroll_to_mark(self.buffer.get_insert(), 0.05, False, 0.0, 0.0)
+                    return True
+            if b.code_start <= cursor_offset <= b.close_line_start:
+                m_ind = re.match(r"^([ \t]*)", line_before_cursor)
+                indent = m_ind.group(1) if m_ind else ""
+                trimmed = line_before_cursor.rstrip()
+                if trimmed.endswith(":") or trimmed.endswith("{"):
+                    indent += "    "
+                self.buffer.insert_at_cursor(f"\n{indent}")
+                self.textview.scroll_to_mark(self.buffer.get_insert(), 0.05, False, 0.0, 0.0)
+                return True
         return False
 
     def apply_autocomplete(self, match_str, insert_char):

@@ -471,12 +471,19 @@ class EditorPasteMixin:
         self._display_toast(Adw.Toast.new(msg))
         return False
 
+    def _in_code_context(self) -> bool:
+        fn = getattr(self, "_cursor_in_code_block", None)
+        return bool(fn()) if callable(fn) else False
+
     def on_smart_paste_read(self, clipboard, result):
         try:
             text = clipboard.read_text_finish(result)
             if text:
-                markdown_link = _format_short_markdown_link(text.strip())
-                inserted = markdown_link if markdown_link is not None else text
+                if self._in_code_context():
+                    inserted = text
+                else:
+                    markdown_link = _format_short_markdown_link(text.strip())
+                    inserted = markdown_link if markdown_link is not None else text
 
                 def do_insert():
                     self.buffer.delete_selection(True, self.textview.get_editable())
@@ -488,7 +495,7 @@ class EditorPasteMixin:
             pass
 
     def paste_plain_text(self):
-        """Paste clipboard text with Markdown formatting stripped."""
+        """Paste clipboard text with Markdown formatting stripped (preserved inside code)."""
         clipboard = self.textview.get_clipboard()
         clipboard.read_text_async(None, self.on_clipboard_read)
 
@@ -496,7 +503,7 @@ class EditorPasteMixin:
         try:
             text = clipboard.read_text_finish(result)
             if text:
-                cleaned = strip_markdown(text)
+                cleaned = text if self._in_code_context() else strip_markdown(text)
 
                 def do_insert():
                     self.buffer.delete_selection(True, self.textview.get_editable())
@@ -509,6 +516,8 @@ class EditorPasteMixin:
 
     def shorten_link(self):
         """Convert the selected or under-cursor long URL into a Markdown link."""
+        if self._in_code_context():
+            return
         bounds = self.buffer.get_selection_bounds()
         start = end = None
 

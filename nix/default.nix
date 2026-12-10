@@ -19,6 +19,7 @@ let
     pygobject3
     pytesseract
     pillow
+    pygments
   ]);
 in
 stdenv.mkDerivation rec {

@@ -32,6 +32,15 @@ class TestPreferences(unittest.TestCase):
         self.assertEqual(snippet.theme_id, "blank")
         self.assertTrue(snippet.has_css_class("theme-snippet-btn"))
 
+    def test_live_preview_card_updates_on_theme_toggle(self):
+        self.assertTrue(hasattr(self.dialog, "preview_card"))
+        self.assertTrue(hasattr(self.dialog, "preview_textview"))
+        snippet = ThemeSnippet("grid")
+        snippet.set_active(True)
+        self.dialog.on_theme_snippet_toggled(snippet)
+        self.assertEqual(config.get("paper_theme"), "grid")
+        self.assertTrue(self.dialog.preview_card.has_css_class("paper-grid"))
+
     def test_spacing_changed(self):
         dropdown = MagicMock()
         dropdown.get_selected_item().get_string.return_value = "1.5"

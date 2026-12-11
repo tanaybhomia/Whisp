@@ -8,6 +8,7 @@ from gi.repository import Gtk, Adw, Gdk, Gio, GLib, Pango
 from whisp.code_highlighter import DEFAULT_LANGUAGE_OPTIONS
 from whisp.config import config, DATA_DIR, Config
 from whisp.dialogs.export import export_all_notes
+from whisp.highlighter import MarkdownHighlighter
 
 if TYPE_CHECKING:
     from whisp.window import WhispWindow
@@ -19,26 +20,37 @@ _ = gettext.gettext
 ShortcutLabel = getattr(Adw, "ShortcutLabel", None) or Gtk.ShortcutLabel
 
 
+_PAPER_THEME_LABELS = {
+    "blank": _("Blank"),
+    "dotted": _("Dotted"),
+    "grid": _("Grid"),
+    "large_grid": _("Large Grid"),
+}
+
+
 class ThemeSnippet(Gtk.ToggleButton):
     def __init__(self, theme_id, group=None):
         super().__init__(group=group)
         self.theme_id = theme_id
         self.set_valign(Gtk.Align.CENTER)
-        self.set_halign(Gtk.Align.CENTER)
+        self.set_halign(Gtk.Align.FILL)
+        self.set_hexpand(True)
+        self.set_tooltip_text(_PAPER_THEME_LABELS.get(theme_id, theme_id))
         self.add_css_class("theme-snippet-btn")
-        
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+        box.set_valign(Gtk.Align.CENTER)
         box.add_css_class("theme-snippet-preview")
         box.add_css_class(f"paper-{theme_id}")
-        
-        # Add fake text lines to simulate an editor
-        for width in [60, 80, 40]:
+
+        # Add compact fake text lines to simulate an editor
+        for width in [38, 50, 26]:
             line = Gtk.Box()
             line.add_css_class("fake-text-line")
-            line.set_size_request(width, 4)
+            line.set_size_request(width, 3)
             line.set_halign(Gtk.Align.START)
             box.append(line)
-            
+
         self.set_child(box)
 
 
@@ -84,6 +96,7 @@ class PreferencesDialog(Adw.PreferencesDialog):
                         font_label.set_label(new_name)
                         config.set("font_name", new_name)
                         self.parent_window.apply_theme()
+                        self._update_preview_appearance()
                 except GLib.Error:
                     pass
             font_dialog.choose_font(self.parent_window, font_desc, None, on_font_chosen)
@@ -92,22 +105,45 @@ class PreferencesDialog(Adw.PreferencesDialog):
         font_row.add_suffix(font_btn)
         font_group.add(font_row)
         
-        # Theme Snippets Group
-        theme_group = Adw.PreferencesGroup(title=_("Paper Theme"))
-        
-        flowbox = Gtk.FlowBox()
-        flowbox.set_valign(Gtk.Align.START)
-        flowbox.set_selection_mode(Gtk.SelectionMode.NONE)
-        flowbox.set_max_children_per_line(3)
-        flowbox.set_min_children_per_line(1)
-        flowbox.set_row_spacing(12)
-        flowbox.set_column_spacing(12)
-        flowbox.set_margin_top(8)
-        flowbox.set_margin_bottom(8)
-        
-        themes = ["blank", "dotted", "grid", "large_grid"]
+        # Theme Snippets Group (Live Preview Card + Compact 1-Row Selector)
+        theme_group = Adw.PreferencesGroup(title=_("Preview"))
+        themes_container = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        themes_container.set_margin_top(4)
+        themes_container.set_margin_bottom(4)
+
         current_theme = config.get("paper_theme", "blank")
-        
+        self._preview_theme_id = current_theme
+
+        self.preview_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.preview_card.add_css_class("theme-live-preview")
+        self.preview_card.add_css_class(f"paper-{current_theme}")
+
+        self.preview_textview = Gtk.TextView()
+        self.preview_textview.set_editable(False)
+        self.preview_textview.set_cursor_visible(False)
+        self.preview_textview.set_can_target(False)
+        self.preview_textview.set_focusable(False)
+        self.preview_textview.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+        self.preview_textview.add_css_class("editor-textview")
+        self.preview_textview.add_css_class("theme-live-preview-textview")
+
+        preview_buf = self.preview_textview.get_buffer()
+        preview_buf.set_text(
+            "# Whisp Note\n"
+            "☐ Buy beans & **brew** `coffee`\n"
+            "```py\n"
+            "def greet(): return \"hi\"\n"
+            "```"
+        )
+        self.preview_highlighter = MarkdownHighlighter(preview_buf, textview=self.preview_textview)
+        self._update_preview_appearance()
+        self.preview_card.append(self.preview_textview)
+        themes_container.append(self.preview_card)
+
+        snippets_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        snippets_row.set_homogeneous(True)
+
+        themes = ["blank", "dotted", "grid", "large_grid"]
         group = None
         for t in themes:
             snippet = ThemeSnippet(t, group=group)
@@ -115,11 +151,12 @@ class PreferencesDialog(Adw.PreferencesDialog):
                 group = snippet
             if t == current_theme:
                 snippet.set_active(True)
-                
+
             snippet.connect("toggled", self.on_theme_snippet_toggled)
-            flowbox.append(snippet)
-            
-        theme_group.add(flowbox)
+            snippets_row.append(snippet)
+
+        themes_container.append(snippets_row)
+        theme_group.add(themes_container)
         appearance_page.add(theme_group)
         
         # Line Spacing
@@ -462,12 +499,35 @@ class PreferencesDialog(Adw.PreferencesDialog):
             self.hidden_switch.get_active(),
         )
 
+    def _update_preview_appearance(self):
+        if not hasattr(self, "preview_textview"):
+            return
+        try:
+            spacing_val = float(config.get("line_spacing", "1.2"))
+        except (TypeError, ValueError):
+            spacing_val = 1.2
+        extra_pixels = int((spacing_val - 1.0) * 16)
+        above_below = max(0, extra_pixels // 2)
+        inside_wrap = max(0, extra_pixels)
+        self.preview_textview.set_pixels_above_lines(above_below)
+        self.preview_textview.set_pixels_below_lines(above_below)
+        self.preview_textview.set_pixels_inside_wrap(inside_wrap)
+        if hasattr(self, "preview_highlighter"):
+            self.preview_highlighter.update_accent_colors()
+            self.preview_highlighter.highlight()
+
     def on_theme_snippet_toggled(self, snippet):
         if snippet.get_active():
             old_theme = config.get("paper_theme", "blank")
             theme_id = snippet.theme_id
             config.set("paper_theme", theme_id)
-            
+
+            if hasattr(self, "preview_card"):
+                prev_theme = getattr(self, "_preview_theme_id", old_theme)
+                self.preview_card.remove_css_class(f"paper-{prev_theme}")
+                self.preview_card.add_css_class(f"paper-{theme_id}")
+                self._preview_theme_id = theme_id
+
             for i in range(self.parent_window.carousel.get_n_pages()):
                 editor = cast("NoteEditor", self.parent_window.carousel.get_nth_page(i))
                 editor.textview.remove_css_class(f"paper-{old_theme}")
@@ -479,6 +539,7 @@ class PreferencesDialog(Adw.PreferencesDialog):
             spacing = selected.get_string()
             config.set("line_spacing", spacing)
             self.parent_window.update_line_spacing()
+            self._update_preview_appearance()
 
     def _refresh_code_highlighting(self):
         for i in range(self.parent_window.carousel.get_n_pages()):

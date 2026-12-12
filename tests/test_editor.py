@@ -587,6 +587,46 @@ class TestEditor(unittest.TestCase):
         self.assertTrue(editor.handle_tab())
         self.assertEqual(editor.buffer.get_text(*editor.buffer.get_bounds(), False), "- Parent\n    - ")
 
+    def test_ctrl_backspace_and_ctrl_delete_stay_on_current_line(self):
+        editor = NoteEditor()
+
+        # Indented line below text: Ctrl+Backspace removes indent only, leaves line above intact
+        editor.buffer.set_text("this is a new thing I am trying\n    ")
+        editor.buffer.place_cursor(editor.buffer.get_end_iter())
+        self.assertTrue(editor.handle_ctrl_backspace())
+        self.assertEqual(
+            editor.buffer.get_text(*editor.buffer.get_bounds(), False),
+            "this is a new thing I am trying\n",
+        )
+
+        # Pressing Ctrl+Backspace again at column 0 stops cleanly instead of deleting "trying"
+        self.assertTrue(editor.handle_ctrl_backspace())
+        self.assertEqual(
+            editor.buffer.get_text(*editor.buffer.get_bounds(), False),
+            "this is a new thing I am trying\n",
+        )
+
+        # Mid-word on indented line delegates to GTK word delete (returns False)
+        editor.buffer.set_text("line above\n    hello")
+        editor.buffer.place_cursor(editor.buffer.get_end_iter())
+        self.assertFalse(editor.handle_ctrl_backspace())
+
+        # Ctrl+Delete before trailing spaces clamps to end of current line
+        editor.buffer.set_text("hello   \nnext line")
+        editor.buffer.place_cursor(editor.buffer.get_iter_at_offset(5))
+        self.assertTrue(editor.handle_ctrl_delete())
+        self.assertEqual(
+            editor.buffer.get_text(*editor.buffer.get_bounds(), False),
+            "hello\nnext line",
+        )
+
+        # Ctrl+Delete at line end stops cleanly without pulling from next line
+        self.assertTrue(editor.handle_ctrl_delete())
+        self.assertEqual(
+            editor.buffer.get_text(*editor.buffer.get_bounds(), False),
+            "hello\nnext line",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

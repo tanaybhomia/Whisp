@@ -133,19 +133,10 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
             return False
             
         def on_ctrl_backspace(w, a):
-            if not self.buffer.get_has_selection():
-                insert_mark = self.buffer.get_insert()
-                cursor_iter = self.buffer.get_iter_at_mark(insert_mark)
-                line_start = cursor_iter.copy()
-                line_start.set_line_offset(0)
-                text_before = self.buffer.get_text(line_start, cursor_iter, False)
-                
-                if cursor_iter.equal(line_start):
-                    return True
-                if re.match(r'^(\s*[-*+]|\s*[☐☑])\s*$', text_before):
-                    self.buffer.delete(line_start, cursor_iter)
-                    return True
-            return False
+            return self.handle_ctrl_backspace()
+
+        def on_ctrl_delete(w, a):
+            return self.handle_ctrl_delete()
             
         def on_hash(w, a):
             if not self.buffer.get_has_selection():
@@ -161,6 +152,7 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
             
         add_sc(Gdk.KEY_BackSpace, 0, on_backspace)
         add_sc(Gdk.KEY_BackSpace, Gdk.ModifierType.CONTROL_MASK, on_ctrl_backspace)
+        add_sc(Gdk.KEY_Delete, Gdk.ModifierType.CONTROL_MASK, on_ctrl_delete)
         add_sc(Gdk.KEY_numbersign, 0, on_hash)
         
         def cb_copy(w, a):
@@ -290,6 +282,56 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
             if rx <= ox <= rx + rw and ry <= oy <= ry + rh:
                 return rect
         return None
+
+    def handle_ctrl_backspace(self) -> bool:
+        """Delete previous word on current line without crossing onto the line above."""
+        if self.buffer.get_has_selection():
+            return False
+        cursor_iter = self.buffer.get_iter_at_mark(self.buffer.get_insert())
+        line_start = cursor_iter.copy()
+        line_start.set_line_offset(0)
+
+        if cursor_iter.equal(line_start):
+            return True
+
+        text_before = self.buffer.get_text(line_start, cursor_iter, False)
+        target = cursor_iter.copy()
+        moved = target.backward_word_start()
+        if (
+            not moved
+            or target.compare(line_start) < 0
+            or re.match(r'^(\s*[-*+]|\s*[☐☑])\s*$', text_before)
+        ):
+            self.buffer.begin_user_action()
+            try:
+                self.buffer.delete(line_start, cursor_iter)
+            finally:
+                self.buffer.end_user_action()
+            return True
+        return False
+
+    def handle_ctrl_delete(self) -> bool:
+        """Delete next word on current line without crossing onto the line below."""
+        if self.buffer.get_has_selection():
+            return False
+        cursor_iter = self.buffer.get_iter_at_mark(self.buffer.get_insert())
+        line_end = cursor_iter.copy()
+        if not line_end.ends_line():
+            line_end.forward_to_line_end()
+
+        if cursor_iter.equal(line_end):
+            return True
+
+        target = cursor_iter.copy()
+        moved = target.forward_word_end()
+        if not moved or target.compare(line_end) > 0:
+            self.buffer.begin_user_action()
+            try:
+                self.buffer.delete(cursor_iter, line_end)
+            finally:
+                self.buffer.end_user_action()
+            return True
+        return False
 
     def handle_code_copy_shortcut(self) -> bool:
         """With no selection inside a code block or code note, Ctrl+C copies its code."""

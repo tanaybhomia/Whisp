@@ -56,6 +56,7 @@
                     <a href="#nav-slate">Slate Mode</a>
                     <a href="#nav-lists">Smart Lists</a>
                     <a href="#nav-checkbox">Checkboxes</a>
+                    <a href="#nav-code">Code &amp; Syntax Highlighting</a>
                 </div>
             </details>
 
@@ -66,6 +67,7 @@
                     <a href="#nav-smartpaste">Smart Paste (URL)</a>
                     <a href="#nav-plainpaste">Plain Text Paste</a>
                     <a href="#nav-autopaste">AutoPaste</a>
+                    <a href="#nav-reminders">Smart Reminders</a>
                 </div>
             </details>
 
@@ -92,7 +94,7 @@
         <main class="manual-content">
             <div class="manual-inner">
             <header class="manual-header">
-                <span class="version-badge">Updated for v1.4.0</span>
+                <span class="version-badge">Updated for v1.9.0</span>
                 <h1>User Manual</h1>
                 <div class="intent-banner">
                     <strong>Design Intent:</strong> Prioritize the present moment above organization or recall. Navigating Whisp should feel like dancing in your short-term memory.
@@ -236,6 +238,23 @@
                 </div>
             </section>
 
+            <section id="nav-code" class="manual-section">
+                <h2>Code &amp; Syntax Highlighting</h2>
+                <ul>
+                    <li><strong>Fenced Code Blocks:</strong> Wrap code in triple backticks with an optional language tag (e.g., <code>```py</code> or <code>```bash</code>). Pressing <kbd>Enter</kbd> after typing an opening fence automatically closes the block and preserves indentation on new lines.</li>
+                    <li><strong>Code Keyword Notes:</strong> Start a note with <code>code: python</code>, <code>code bash</code>, or <code># code: js</code> to syntax-highlight the entire note cleanly in that language.</li>
+                    <li><strong>Built-in Protections:</strong> Markdown formatting, checkbox auto-conversion, indent stripping on plain paste, and URL shortening/hyperlinks are automatically disabled inside code blocks and <code>code:</code> notes.</li>
+                    <li><strong>WYSIWYG Code Cards:</strong> Toggle WYSIWYG mode (<kbd>Ctrl</kbd> + <kbd>E</kbd>) to render fenced blocks inside a GNOME Adwaita card with a language badge and one-click Copy button.</li>
+                    <li><strong>Default Language:</strong> Configure a fallback language for unnamed code blocks under <strong>Preferences → Behavior → Default Code Language</strong>.</li>
+                </ul>
+                <div class="shortcut-box">
+                    <kbd>Ctrl</kbd> + <kbd>C</kbd> (with nothing selected inside a code block or <code>code:</code> note) Copy code contents
+                </div>
+                <div class="shortcut-box">
+                    <kbd>Tab</kbd> / <kbd>Shift</kbd> + <kbd>Tab</kbd> Insert or remove 4 spaces
+                </div>
+            </section>
+
             <hr>
 
             <section id="nav-smartpaste-ocr" class="manual-section">
@@ -282,6 +301,28 @@
                 </ul>
                 <div class="shortcut-box">
                     <kbd>Enter</kbd> on a <code>paste</code> line to start / stop AutoPaste &nbsp;|&nbsp; <kbd>Esc</kbd> to stop
+                </div>
+            </section>
+
+            <section id="nav-reminders" class="manual-section">
+                <h2>Smart Reminders</h2>
+                <ul>
+                    <li>Write <code>@remindme</code> followed by your task and a natural date or time, then press <kbd>Enter</kbd> to schedule a reminder.</li>
+                    <li><strong>Visual Status:</strong> Active reminders get an accent pill with an alarm icon and a confirmation toast. Hover over a reminder line at any time to see the scheduled date and time.</li>
+                    <li><strong>Auto-Completion &amp; Cleanup:</strong> Deleting or clearing the line cancels the scheduled reminder. Once a notification fires, Whisp automatically strikes the line through (<code>~~...~~</code>).</li>
+                    <li><strong>Background Delivery:</strong> When you create a reminder while background mode is off, Whisp prompts to enable <strong>Keep Running in Background</strong> (and optional <strong>Run on Startup</strong>) so you still get notified after closing the window.</li>
+                </ul>
+                <div class="command-box">
+                    <div class="command-header">
+                        <span class="command-name">@remindme</span>
+                        <span class="command-badge">examples</span>
+                    </div>
+                    <div class="command-example">@remindme Take out trash at 6pm</div>
+                    <div class="command-example">@remindme Buy groceries tomorrow</div>
+                    <div class="command-example">@remindme Check oven in 20 mins</div>
+                </div>
+                <div class="shortcut-box">
+                    <kbd>@remindme</kbd> + task + time + <kbd>Enter</kbd> Set or update reminder
                 </div>
             </section>
 
@@ -625,8 +666,8 @@
             <section id="nav-themes" class="manual-section">
                 <h2>Paper Themes</h2>
                 <ul>
-                    <li>Customize the aesthetic of your notes by opening Preferences.</li>
-                    <li>Whisp supports three minimalist native backgrounds: <strong>Blank</strong>, <strong>Dotted</strong>, and <strong>Grid</strong>.</li>
+                    <li>Customize the aesthetic of your notes by opening Preferences, featuring a live <strong>Preview</strong> card that updates instantly as you change themes, fonts, or line spacing.</li>
+                    <li>Whisp supports four minimalist native backgrounds: <strong>Blank</strong>, <strong>Dotted</strong>, <strong>Grid</strong>, and <strong>Large Grid</strong>.</li>
                 </ul>
             </section>
 

@@ -51,6 +51,8 @@ class Config:
             "paper_theme": "blank",
             "code_theme": "adwaita",
             "default_code_language": "",
+            "detect_links": True,
+            "shorten_links": True,
             "confirm_delete": True,
             "color_scheme": "system",
             "startup_behavior": "last_note",

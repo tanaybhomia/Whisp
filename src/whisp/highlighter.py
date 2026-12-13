@@ -27,6 +27,14 @@ def get_system_accent_colors():
     except Exception:
         return fallback, fallback
 
+def _bare_url_prefix_len(url: str) -> int:
+    lower = url.lower()
+    for prefix in ("https://www.", "http://www.", "https://", "http://"):
+        if lower.startswith(prefix):
+            return len(prefix)
+    return 0
+
+
 class MarkdownHighlighter:
     def __init__(self, buffer, textview=None, editor=None):
         self.buffer = buffer
@@ -41,6 +49,8 @@ class MarkdownHighlighter:
         self.reminder_overlays = []
         self.code_blocks = []
         self.code_block_overlays = []
+        self.bare_url_spans = []
+        self.shortened_link_overlays = []
         self.code_note_header = None
         self.create_tags()
         self.buffer.connect("changed", self.on_changed)
@@ -94,6 +104,9 @@ class MarkdownHighlighter:
 
         # Link styling
         self.tag_link = self.buffer.create_tag("link", foreground="#81a1c1", underline=Pango.Underline.SINGLE)
+        self.tag_link_tail = self.buffer.create_tag("link_tail", foreground="#81a1c1")
+        self.tag_link_gap_ellipsis = self.buffer.create_tag("link_gap_ellipsis", letter_spacing=12 * Pango.SCALE)
+        self.tag_link_gap_dup = self.buffer.create_tag("link_gap_dup", letter_spacing=36 * Pango.SCALE)
 
         # Bullet points
         self.tag_bullet = self.buffer.create_tag("bullet", indent=-15, left_margin=30)
@@ -235,6 +248,8 @@ class MarkdownHighlighter:
             hdr = self.code_note_header
             self.code_blocks = []
             self.code_block_overlays = []
+            self.bare_url_spans = []
+            self.shortened_link_overlays = []
             self.divider_offsets = []
             self.reminder_overlays = []
 
@@ -415,9 +430,17 @@ class MarkdownHighlighter:
             if is_checked:
                 self.buffer.apply_tag(self.tag_checkbox_checked, box_start, line_end)
 
-        # Apply link formatting for Markdown links [text](url)
+        self.bare_url_spans = []
+        self.shortened_link_overlays = []
+        detect_links = bool(config.get("detect_links", True))
+        shorten_links = bool(detect_links and config.get("shorten_links", True))
+
+        md_link_spans: list[tuple[int, int]] = []
         for m in re.finditer(r'\[(.*?)\]\((.*?)\)', text):
             if _in_fenced_block(m.start(), m.end()) or _in_inline_code(m.start(), m.end()):
+                continue
+            md_link_spans.append(m.span())
+            if not detect_links:
                 continue
             text_start = self.buffer.get_iter_at_offset(m.start(1))
             text_end = self.buffer.get_iter_at_offset(m.end(1))
@@ -436,13 +459,81 @@ class MarkdownHighlighter:
                     end_iter = self.buffer.get_iter_at_offset(m.end(0))
                     self.buffer.apply_tag(self.tag_invisible, start_iter, end_iter)
 
-        # Apply link formatting for bare URLs
-        for m in re.finditer(r'(?<!\()https?://[^\s]+', text):
-            if _in_fenced_block(m.start(), m.end()) or _in_inline_code(m.start(), m.end()):
-                continue
-            start_iter = self.buffer.get_iter_at_offset(m.start())
-            end_iter = self.buffer.get_iter_at_offset(m.end())
-            self.buffer.apply_tag(self.tag_link, start_iter, end_iter)
+        # Apply link formatting & non-destructive visual shortening for bare URLs
+        if detect_links:
+            seen_link_keys: dict[str, int] = {}
+            is_expanded_fn = (
+                getattr(self.editor, "_is_link_expanded", None)
+                if self.editor is not None else None
+            )
+            for m in re.finditer(r'https?://[^\s<>]+', text):
+                u_start, u_end = m.span()
+                url = m.group(0)
+                while url and url[-1] in ".,;:!?)":
+                    if url[-1] == ")" and url.count("(") >= url.count(")"):
+                        break
+                    url = url[:-1]
+                    u_end -= 1
+                if not url or _in_fenced_block(u_start, u_end) or _in_inline_code(u_start, u_end):
+                    continue
+                if any(not (u_end <= ls or u_start >= le) for ls, le in md_link_spans):
+                    continue
+
+                prefix_len = _bare_url_prefix_len(url)
+                vis_start = min(u_end, u_start + prefix_len) if prefix_len < len(url) else u_start
+                is_long = len(url) > 30 and (u_end - vis_start) > 0
+                vis_end = min(u_end, vis_start + 25) if is_long else u_end
+                display_key = url[vis_start - u_start:vis_end - u_start] if is_long else url
+                seen_link_keys[display_key] = seen_link_keys.get(display_key, 0) + 1
+                dup_num = seen_link_keys[display_key]
+
+                is_expanded = bool(is_expanded_fn(u_start, u_end)) if callable(is_expanded_fn) else False
+                cursor_on_link = u_start <= cursor_offset <= u_end
+                should_shorten = bool(shorten_links and is_long and not cursor_on_link and not is_expanded)
+
+                if should_shorten:
+                    is_truncated = vis_end < u_end
+                    if vis_start > u_start:
+                        self.buffer.apply_tag(
+                            self.tag_invisible,
+                            self.buffer.get_iter_at_offset(u_start),
+                            self.buffer.get_iter_at_offset(vis_start),
+                        )
+                    if is_truncated:
+                        self.buffer.apply_tag(
+                            self.tag_invisible,
+                            self.buffer.get_iter_at_offset(vis_end),
+                            self.buffer.get_iter_at_offset(u_end),
+                        )
+
+                    needs_badge_space = is_truncated or dup_num >= 2
+                    if needs_badge_space and vis_end > vis_start:
+                        if vis_end - 1 > vis_start:
+                            self.buffer.apply_tag(
+                                self.tag_link,
+                                self.buffer.get_iter_at_offset(vis_start),
+                                self.buffer.get_iter_at_offset(vis_end - 1),
+                            )
+                        tail_start_iter = self.buffer.get_iter_at_offset(vis_end - 1)
+                        tail_end_iter = self.buffer.get_iter_at_offset(vis_end)
+                        self.buffer.apply_tag(self.tag_link_tail, tail_start_iter, tail_end_iter)
+                        gap_tag = self.tag_link_gap_dup if dup_num >= 2 else self.tag_link_gap_ellipsis
+                        self.buffer.apply_tag(gap_tag, tail_start_iter, tail_end_iter)
+                        self.shortened_link_overlays.append((vis_end - 1, is_truncated, dup_num))
+                    else:
+                        self.buffer.apply_tag(
+                            self.tag_link,
+                            self.buffer.get_iter_at_offset(vis_start),
+                            self.buffer.get_iter_at_offset(vis_end),
+                        )
+                    self.bare_url_spans.append((u_start, u_end, vis_start, vis_end, url, True, dup_num))
+                else:
+                    self.buffer.apply_tag(
+                        self.tag_link,
+                        self.buffer.get_iter_at_offset(u_start),
+                        self.buffer.get_iter_at_offset(u_end),
+                    )
+                    self.bare_url_spans.append((u_start, u_end, u_start, u_end, url, False, dup_num))
 
         # Apply inline code (`text`) outside fenced code blocks
         for m in re.finditer(r'(`)([^`\n]+?)(`)', text):

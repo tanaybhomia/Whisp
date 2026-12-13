@@ -54,6 +54,22 @@ class TestPreferences(unittest.TestCase):
         self.dialog.on_confirm_delete_changed(switch, None)
         self.assertFalse(config.get("confirm_delete"))
 
+    def test_link_switches_changed(self):
+        old_d = config.get("detect_links", True)
+        old_s = config.get("shorten_links", True)
+        try:
+            sw = MagicMock()
+            sw.get_active.return_value = False
+            self.dialog.on_shorten_links_changed(sw, None)
+            self.assertFalse(config.get("shorten_links"))
+
+            self.dialog.on_detect_links_changed(sw, None)
+            self.assertFalse(config.get("detect_links"))
+            self.assertFalse(self.dialog.shorten_links_row.get_sensitive())
+        finally:
+            config.set("detect_links", old_d)
+            config.set("shorten_links", old_s)
+
     def test_startup_behavior_changed(self):
         dropdown = MagicMock()
         dropdown.get_selected.return_value = 1

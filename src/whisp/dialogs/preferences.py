@@ -319,6 +319,36 @@ class PreferencesDialog(Adw.PreferencesDialog):
         
         behavior_page.add(behavior_group)
 
+        # --- Links Group ---
+        links_group = Adw.PreferencesGroup(title=_("Links"))
+
+        self.shorten_links_row = Adw.ActionRow(
+            title=_("Shorten Long Links Automatically"),
+            subtitle=_("Visually trim long URLs while preserving the full link underneath"),
+        )
+        self.shorten_links_switch = Gtk.Switch()
+        self.shorten_links_switch.set_valign(Gtk.Align.CENTER)
+        self.shorten_links_switch.set_active(config.get("shorten_links", True))
+        self.shorten_links_switch.connect("notify::active", self.on_shorten_links_changed)
+        self.shorten_links_row.add_suffix(self.shorten_links_switch)
+        self.shorten_links_row.set_activatable_widget(self.shorten_links_switch)
+        links_group.add(self.shorten_links_row)
+
+        self.detect_links_row = Adw.ActionRow(
+            title=_("Detect and Highlight Links"),
+            subtitle=_("Highlight web links and allow opening them with Ctrl+Click"),
+        )
+        self.detect_links_switch = Gtk.Switch()
+        self.detect_links_switch.set_valign(Gtk.Align.CENTER)
+        self.detect_links_switch.set_active(config.get("detect_links", True))
+        self.detect_links_switch.connect("notify::active", self.on_detect_links_changed)
+        self.detect_links_row.add_suffix(self.detect_links_switch)
+        self.detect_links_row.set_activatable_widget(self.detect_links_switch)
+        links_group.add(self.detect_links_row)
+
+        self.shorten_links_row.set_sensitive(self.detect_links_switch.get_active())
+        behavior_page.add(links_group)
+
         # --- Running Group ---
         running_group = Adw.PreferencesGroup(title=_("Running"))
 
@@ -547,6 +577,16 @@ class PreferencesDialog(Adw.PreferencesDialog):
             if hasattr(editor, "highlighter"):
                 editor.highlighter.update_accent_colors()
                 editor.highlighter.highlight()
+
+    def on_shorten_links_changed(self, switch, param):
+        config.set("shorten_links", switch.get_active())
+        self._refresh_code_highlighting()
+
+    def on_detect_links_changed(self, switch, param):
+        active = switch.get_active()
+        config.set("detect_links", active)
+        self.shorten_links_row.set_sensitive(active)
+        self._refresh_code_highlighting()
 
     def on_default_code_language_changed(self, dropdown, param):
         idx = dropdown.get_selected()

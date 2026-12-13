@@ -269,15 +269,18 @@
             </section>
 
             <section id="nav-smartpaste" class="manual-section">
-                <h2>Smart Paste (URL)</h2>
+                <h2>Smart Links</h2>
                 <ul>
-                    <li>Dropping massive tracking URLs ruins the visual flow of a note.</li>
-                    <li>Use the Smart Paste shortcut when pasting a long URL. Whisp will analyze it locally, generate a clean, short visual label, and format it securely in Markdown.</li>
-                    <li>Turn on WYSIWYG Mode and the ugly Markdown syntax dynamically vanishes, leaving only the tiny link!</li>
-                    <li><em>100% offline and privacy-respecting. No external APIs used.</em></li>
+                    <li>Whisp automatically shortens long URLs visually once your cursor leaves them, keeping the exact full URL intact underneath.</li>
+                    <li>Highlighting and copying a shortened link with <kbd>Ctrl</kbd> + <kbd>C</kbd> always copies the full URL to your clipboard.</li>
+                    <li>Duplicate shortened links automatically display a <code>[#]</code> badge so identical prefixes stay distinguishable.</li>
+                    <li>Link shortening is disabled inside fenced code blocks and <code>code:</code> notes, and both link toggles can be configured under <strong>Preferences → Behavior → Links</strong>.</li>
                 </ul>
                 <div class="shortcut-box">
-                    <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>L</kbd> Smart URL Paste
+                    <kbd>Ctrl</kbd> + <kbd>Click</kbd> Open link in browser
+                </div>
+                <div class="shortcut-box">
+                    <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Click</kbd> (or <kbd>Ctrl</kbd> + <kbd>L</kbd>) Expand / Shorten link
                 </div>
             </section>
 

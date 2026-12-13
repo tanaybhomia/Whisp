@@ -87,6 +87,7 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
         self._copied_code_span = None
         self._copy_reset_timeout_id = 0
         self._hovering_copy_rect = None
+        self._expanded_link_marks = []
         self.last_toast_message = None
         self.highlighter = MarkdownHighlighter(self.buffer, editor=self)
         self._connect_style_manager()
@@ -156,6 +157,8 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
         add_sc(Gdk.KEY_numbersign, 0, on_hash)
         
         def cb_copy(w, a):
+            if self.handle_shortened_link_copy():
+                return True
             return self.handle_code_copy_shortcut()
         add_sc(Gdk.KEY_c, Gdk.ModifierType.CONTROL_MASK, cb_copy)
         add_sc(Gdk.KEY_C, Gdk.ModifierType.CONTROL_MASK, cb_copy)
@@ -333,6 +336,104 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
             return True
         return False
 
+    def _is_link_expanded(self, start_off: int, end_off: int) -> bool:
+        alive = []
+        found = False
+        for s_mark, e_mark in getattr(self, "_expanded_link_marks", []):
+            if s_mark.get_deleted() or e_mark.get_deleted():
+                continue
+            ms = self.buffer.get_iter_at_mark(s_mark).get_offset()
+            me = self.buffer.get_iter_at_mark(e_mark).get_offset()
+            if me <= ms:
+                self.buffer.delete_mark(s_mark)
+                self.buffer.delete_mark(e_mark)
+                continue
+            alive.append((s_mark, e_mark))
+            if not (end_off <= ms or start_off >= me):
+                found = True
+        self._expanded_link_marks = alive
+        return found
+
+    def _find_bare_url_span_at_offset(self, offset: int):
+        for entry in getattr(self.highlighter, "bare_url_spans", []):
+            u_start, u_end = entry[0], entry[1]
+            if u_start <= offset <= u_end:
+                return entry
+        return None
+
+    def toggle_link_expanded_at_iter(self, iter_pos) -> bool:
+        """Toggle persistent expansion for the bare URL at ``iter_pos``."""
+        if not config.get("detect_links", True) or self._cursor_in_code_block():
+            return False
+        entry = self._find_bare_url_span_at_offset(iter_pos.get_offset())
+        if entry is None:
+            return False
+        u_start, u_end, _vis_s, _vis_e, url, _is_shortened, _dup = entry
+        if len(url) <= 30:
+            return False
+
+        kept = []
+        was_expanded = False
+        for s_mark, e_mark in getattr(self, "_expanded_link_marks", []):
+            if s_mark.get_deleted() or e_mark.get_deleted():
+                continue
+            ms = self.buffer.get_iter_at_mark(s_mark).get_offset()
+            me = self.buffer.get_iter_at_mark(e_mark).get_offset()
+            if not (u_end <= ms or u_start >= me):
+                self.buffer.delete_mark(s_mark)
+                self.buffer.delete_mark(e_mark)
+                was_expanded = True
+            else:
+                kept.append((s_mark, e_mark))
+        self._expanded_link_marks = kept
+
+        if was_expanded:
+            # Move cursor just outside the URL if it was inside so shortening applies immediately.
+            cur_off = self.buffer.get_iter_at_mark(self.buffer.get_insert()).get_offset()
+            if u_start <= cur_off <= u_end:
+                buf_end = self.buffer.get_end_iter().get_offset()
+                if u_end < buf_end:
+                    self.buffer.place_cursor(self.buffer.get_iter_at_offset(u_end + 1))
+                elif u_start > 0:
+                    self.buffer.place_cursor(self.buffer.get_iter_at_offset(u_start - 1))
+        else:
+            s_it = self.buffer.get_iter_at_offset(u_start)
+            e_it = self.buffer.get_iter_at_offset(u_end)
+            self._expanded_link_marks.append((
+                self.buffer.create_mark(None, s_it, True),
+                self.buffer.create_mark(None, e_it, False),
+            ))
+            self.buffer.place_cursor(iter_pos)
+
+        self.highlighter.highlight()
+        return True
+
+    def handle_shortened_link_copy(self) -> bool:
+        """Ensure copying a visually shortened URL places the full URL on the clipboard."""
+        if not self.buffer.get_has_selection():
+            return False
+        sel_start, sel_end = self.buffer.get_selection_bounds()
+        s_off = sel_start.get_offset()
+        e_off = sel_end.get_offset()
+        copy_s, copy_e = s_off, e_off
+
+        for entry in getattr(self.highlighter, "bare_url_spans", []):
+            u_start, u_end, vis_start, vis_end, _url, is_shortened, _dup = entry
+            if is_shortened and s_off < vis_end and e_off > vis_start:
+                copy_s = min(copy_s, u_start)
+                copy_e = max(copy_e, u_end)
+
+        if (copy_s, copy_e) == (s_off, e_off):
+            return False
+
+        full_text = self.buffer.get_text(
+            self.buffer.get_iter_at_offset(copy_s),
+            self.buffer.get_iter_at_offset(copy_e),
+            True,
+        )
+        self.textview.get_clipboard().set(full_text)
+        return True
+
     def handle_code_copy_shortcut(self) -> bool:
         """With no selection inside a code block or code note, Ctrl+C copies its code."""
         if self.buffer.get_has_selection():
@@ -384,14 +485,23 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
             return
 
         state = gesture.get_current_event_state()
-        if state & Gdk.ModifierType.CONTROL_MASK:
+        if (state & Gdk.ModifierType.CONTROL_MASK) and config.get("detect_links", True):
             window_x = int(x)
             window_y = int(y)
             buffer_x, buffer_y = self.textview.window_to_buffer_coords(Gtk.TextWindowType.WIDGET, window_x, window_y)
-            _, iter = self.textview.get_iter_at_location(buffer_x, buffer_y)
-            
-            if iter.has_tag(self.highlighter.tag_link):
-                url = self.extract_url_at_iter(iter)
+            ok, click_iter = self.textview.get_iter_at_location(buffer_x, buffer_y)
+
+            is_link_tag = ok and (
+                click_iter.has_tag(self.highlighter.tag_link)
+                or click_iter.has_tag(self.highlighter.tag_link_tail)
+            )
+            if is_link_tag:
+                if state & Gdk.ModifierType.SHIFT_MASK:
+                    if self.toggle_link_expanded_at_iter(click_iter):
+                        gesture.set_state(Gtk.EventSequenceState.CLAIMED)
+                    return
+
+                url = self.extract_url_at_iter(click_iter)
                 if url:
                     gesture.set_state(Gtk.EventSequenceState.CLAIMED)
                     from gi.repository import Gio
@@ -401,6 +511,10 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
                         print(f"Failed to open URL: {e}")
 
     def extract_url_at_iter(self, iter):
+        bare_entry = self._find_bare_url_span_at_offset(iter.get_offset())
+        if bare_entry is not None:
+            return bare_entry[4]
+
         line_start = iter.copy()
         line_start.set_line_offset(0)
         line_end = line_start.copy()
@@ -415,9 +529,14 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
                 return m.group(2)
                 
         # Check bare URLs
-        for m in re.finditer(r'(?<!\()https?://[^\s]+', line_text):
+        for m in re.finditer(r'(?<!\()https?://[^\s<>]+', line_text):
             if m.start(0) <= line_offset <= m.end(0):
-                return m.group(0)
+                url = m.group(0)
+                while url and url[-1] in ".,;:!?)":
+                    if url[-1] == ")" and url.count("(") >= url.count(")"):
+                        break
+                    url = url[:-1]
+                return url
                 
         return None
 
@@ -448,12 +567,17 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
         if copy_hit is not None:
             should_be_pointer = True
 
-        if not should_be_pointer and is_ctrl and getattr(self.highlighter, "code_note_header", None) is None:
+        if (
+            not should_be_pointer
+            and is_ctrl
+            and config.get("detect_links", True)
+            and getattr(self.highlighter, "code_note_header", None) is None
+        ):
             buffer_x, buffer_y = self.textview.window_to_buffer_coords(
                 Gtk.TextWindowType.WIDGET, int(self.last_mouse_x), int(self.last_mouse_y)
             )
             ok, it = self.textview.get_iter_at_location(buffer_x, buffer_y)
-            if ok and it.has_tag(self.highlighter.tag_link):
+            if ok and (it.has_tag(self.highlighter.tag_link) or it.has_tag(self.highlighter.tag_link_tail)):
                 should_be_pointer = True
                 
         if should_be_pointer and not self.is_pointer_cursor:
@@ -799,9 +923,6 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
                 cr.stroke()
 
         overlays = getattr(self.highlighter, "reminder_overlays", [])
-        if not overlays:
-            return
-
         for entry in overlays:
             kw_start_off, kw_end_off = entry[0], entry[1]
             has_icon_gap = entry[2] if len(entry) > 2 else False
@@ -834,6 +955,57 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
                     icon_x = x2 + 4.0
                     icon_y = y1 + (line_h - icon_size) / 2.0
                     self._draw_symbolic_icon(area, cr, "alarm-symbolic", icon_x, icon_y, icon_size, text_rgba)
+
+        link_overlays = getattr(self.highlighter, "shortened_link_overlays", [])
+        if link_overlays:
+            buf_len = self.buffer.get_char_count()
+            base_desc = self.textview.get_pango_context().get_font_description()
+            badge_desc = Pango.FontDescription.from_string("Sans 8")
+            badge_desc.set_weight(Pango.Weight.SEMIBOLD)
+            for tail_off, is_truncated, dup_num in link_overlays:
+                if tail_off < 0 or tail_off + 1 > buf_len:
+                    continue
+                tail_it = self.buffer.get_iter_at_offset(tail_off)
+                next_it = self.buffer.get_iter_at_offset(tail_off + 1)
+                tail_rect = self.textview.get_iter_location(tail_it)
+                lx, ly = self._buffer_point_to_overlay(area, tail_rect.x, tail_rect.y)
+                line_h = float(tail_rect.height)
+                if ly + line_h < -10 or ly > height + 10:
+                    continue
+
+                ch_text = self.buffer.get_text(tail_it, next_it, False)
+                ch_layout = PangoCairo.create_layout(cr)
+                if base_desc:
+                    ch_layout.set_font_description(base_desc)
+                ch_layout.set_text(ch_text, -1)
+                _ink, ch_logical = ch_layout.get_pixel_extents()
+                draw_x = lx + float(ch_logical.width)
+
+                if is_truncated:
+                    el_layout = PangoCairo.create_layout(cr)
+                    if base_desc:
+                        el_layout.set_font_description(base_desc)
+                    el_layout.set_text("…", -1)
+                    _ink, el_log = el_layout.get_pixel_extents()
+                    cr.move_to(draw_x, ly + (line_h - float(el_log.height)) / 2.0)
+                    cr.set_source_rgba(0.506, 0.631, 0.757, 1.0)
+                    PangoCairo.show_layout(cr, el_layout)
+                    draw_x += float(el_log.width) + 3.0
+
+                if dup_num >= 2:
+                    badge_layout = PangoCairo.create_layout(cr)
+                    badge_layout.set_font_description(badge_desc)
+                    badge_layout.set_text(f"[{dup_num}]", -1)
+                    _ink, b_log = badge_layout.get_pixel_extents()
+                    bh = max(14.0, min(line_h - 4.0, float(b_log.height) + 4.0))
+                    bw = float(b_log.width) + 6.0
+                    by = ly + (line_h - bh) / 2.0
+                    self._draw_rounded_rect(cr, draw_x, by, bw, bh, 4.0)
+                    cr.set_source_rgba(fg_rgba.red, fg_rgba.green, fg_rgba.blue, 0.08)
+                    cr.fill()
+                    cr.move_to(draw_x + 3.0, by + (bh - float(b_log.height)) / 2.0)
+                    cr.set_source_rgba(fg_rgba.red, fg_rgba.green, fg_rgba.blue, 0.70)
+                    PangoCairo.show_layout(cr, badge_layout)
 
     def is_wysiwyg_enabled(self):
         scope = config.get("wysiwyg_scope", "global")

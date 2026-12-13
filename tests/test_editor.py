@@ -627,6 +627,86 @@ class TestEditor(unittest.TestCase):
             "hello\nnext line",
         )
 
+    def test_visual_link_shortening_expand_copy_duplicates_and_toggles(self):
+        from unittest.mock import patch, MagicMock
+        import cairo
+        from whisp.config import config
+
+        old_detect = config.get("detect_links", True)
+        old_shorten = config.get("shorten_links", True)
+        try:
+            config.set("detect_links", True)
+            config.set("shorten_links", True)
+
+            editor = NoteEditor()
+            url1 = "https://github.com/tanaybhomia/Whisp/issues/93"
+            url2 = "https://github.com/tanaybhomia/Whisp/issues/93"
+            text = f"Check {url1}\nAlso {url2}\nEnd"
+            editor.buffer.set_text(text)
+
+            # While cursor is inside url1, url1 stays expanded and url2 shortens.
+            editor.buffer.place_cursor(editor.buffer.get_iter_at_offset(text.index(url1) + 5))
+            editor.highlighter.highlight()
+            spans = editor.highlighter.bare_url_spans
+            self.assertEqual(len(spans), 2)
+            self.assertFalse(spans[0][5])  # url1 not shortened while cursor inside
+            self.assertTrue(spans[1][5])   # url2 shortened
+            self.assertEqual(spans[1][6], 2)  # duplicate counter [2]
+
+            # Buffer text stays 100% untouched original URLs.
+            self.assertEqual(editor.buffer.get_text(*editor.buffer.get_bounds(), True), text)
+
+            # Cursor leaves both URLs -> both shorten cleanly.
+            editor.buffer.place_cursor(editor.buffer.get_end_iter())
+            editor.highlighter.highlight()
+            spans = editor.highlighter.bare_url_spans
+            self.assertTrue(spans[0][5])
+            self.assertTrue(spans[1][5])
+            self.assertEqual(len(editor.highlighter.shortened_link_overlays), 2)
+
+            # Cairo overlay renders ellipsis + [2] badge without error.
+            surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 420, 260)
+            cr = cairo.Context(surface)
+            editor.textview.set_size_request(420, 260)
+            editor.draw_dividers(editor.textview, cr, 420, 260)
+
+            # Selecting only the visible shortened part copies the full URL.
+            u_start, _u_end, vis_start, vis_end, _u, _sh, _dup = spans[0]
+            editor.buffer.select_range(
+                editor.buffer.get_iter_at_offset(vis_start),
+                editor.buffer.get_iter_at_offset(vis_end),
+            )
+            fake_cb = MagicMock()
+            with patch.object(editor.textview, "get_clipboard", return_value=fake_cb):
+                self.assertTrue(editor.handle_shortened_link_copy())
+            fake_cb.set.assert_called_once_with(url1)
+
+            # Ctrl+Shift+Click toggle expands link persistently even when cursor leaves.
+            toggle_it = editor.buffer.get_iter_at_offset(vis_start + 2)
+            self.assertTrue(editor.toggle_link_expanded_at_iter(toggle_it))
+            editor.buffer.place_cursor(editor.buffer.get_end_iter())
+            editor.highlighter.highlight()
+            self.assertFalse(editor.highlighter.bare_url_spans[0][5])  # stayed expanded
+
+            # Toggling again re-shortens it.
+            self.assertTrue(editor.toggle_link_expanded_at_iter(editor.buffer.get_iter_at_offset(u_start + 3)))
+            self.assertTrue(editor.highlighter.bare_url_spans[0][5])
+
+            # Turning shorten_links off keeps full URLs highlighted but unshortened.
+            config.set("shorten_links", False)
+            editor.highlighter.highlight()
+            self.assertTrue(all(not s[5] for s in editor.highlighter.bare_url_spans))
+            self.assertTrue(editor.buffer.get_iter_at_offset(u_start).has_tag(editor.highlighter.tag_link))
+
+            # Turning detect_links off disables link highlighting completely.
+            config.set("detect_links", False)
+            editor.highlighter.highlight()
+            self.assertEqual(editor.highlighter.bare_url_spans, [])
+            self.assertFalse(editor.buffer.get_iter_at_offset(u_start).has_tag(editor.highlighter.tag_link))
+        finally:
+            config.set("detect_links", old_detect)
+            config.set("shorten_links", old_shorten)
+
 
 if __name__ == "__main__":
     unittest.main()

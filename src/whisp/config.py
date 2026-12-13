@@ -39,6 +39,7 @@ class Config:
         "win.copy-note": ["<Ctrl><Shift>c"],
         "win.bump-note": ["<Ctrl><Shift>b"],
         "win.export-note": ["<Ctrl><Shift>s"],
+        "win.attach-file": ["<Ctrl><Shift>a"],
         "win.slate-mode": ["<Alt>s", "F11"],
         "win.toggle-checkbox": ["<Ctrl>s"],
         "win.quit": ["<Ctrl>q"]

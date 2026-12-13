@@ -8,13 +8,14 @@ from pathlib import Path
 import weakref
 import gi
 gi.require_version("PangoCairo", "1.0")
-from gi.repository import Gtk, GLib, Gdk, Adw, Graphene, Pango, PangoCairo
+from gi.repository import Gtk, GLib, Gdk, Adw, Graphene, Pango, PangoCairo, Gio
 import threading
 
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from whisp.window import WhispWindow
 
+from whisp.attachments import attachments_markdown, file_uri_exists, file_uri_name, is_file_uri
 from whisp.code_highlighter import (
     find_code_note_header,
     find_fenced_code_blocks,
@@ -208,6 +209,10 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
         self.click_gesture.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
         self.click_gesture.connect("pressed", self.on_click_pressed)
         self.textview.add_controller(self.click_gesture)
+
+        self.file_drop = Gtk.DropTarget.new(Gdk.FileList, Gdk.DragAction.COPY)
+        self.file_drop.connect("drop", self.on_files_dropped)
+        self.textview.add_controller(self.file_drop)
         
         # Add motion controller for cursor
         self.last_mouse_x = None
@@ -370,10 +375,9 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
 
     def _hit_test_link(self, buffer_x: float, buffer_y: float):
         """Return ``(full_s, full_e, vis_s, vis_e, url, kind)`` without calling get_iter_at_location."""
-        if not config.get("detect_links", True):
-            return None
         if getattr(self.highlighter, "code_note_header", None) is not None:
             return None
+        detect_links = bool(config.get("detect_links", True))
 
         line_iter, _top = self.textview.get_line_at_y(int(buffer_y))
         ly, lh = self.textview.get_line_yrange(line_iter)
@@ -390,12 +394,13 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
         candidates = []
         for entry in getattr(self.highlighter, "md_link_spans", []):
             full_s, full_e, vis_s, vis_e, url = entry
-            if full_e >= line_start and full_s <= line_end:
+            if (detect_links or is_file_uri(url)) and full_e >= line_start and full_s <= line_end:
                 candidates.append((full_s, full_e, vis_s, vis_e, url, "md"))
-        for entry in getattr(self.highlighter, "bare_url_spans", []):
-            u_start, u_end, vis_start, vis_end, url, _sh, _dup = entry
-            if u_end >= line_start and u_start <= line_end:
-                candidates.append((u_start, u_end, vis_start, vis_end, url, "bare"))
+        if detect_links:
+            for entry in getattr(self.highlighter, "bare_url_spans", []):
+                u_start, u_end, vis_start, vis_end, url, _sh, _dup = entry
+                if u_end >= line_start and u_start <= line_end:
+                    candidates.append((u_start, u_end, vis_start, vis_end, url, "bare"))
 
         for full_s, full_e, vis_s, vis_e, url, kind in candidates:
             s_off = max(0, min(vis_s, buf_len))
@@ -551,7 +556,7 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
             return
 
         state = gesture.get_current_event_state()
-        if (state & Gdk.ModifierType.CONTROL_MASK) and config.get("detect_links", True):
+        if state & Gdk.ModifierType.CONTROL_MASK:
             window_x = int(x)
             window_y = int(y)
             buffer_x, buffer_y = self.textview.window_to_buffer_coords(Gtk.TextWindowType.WIDGET, window_x, window_y)
@@ -567,11 +572,76 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
 
                 if url:
                     gesture.set_state(Gtk.EventSequenceState.CLAIMED)
-                    from gi.repository import Gio
-                    try:
-                        Gio.AppInfo.launch_default_for_uri(url, None)
-                    except Exception as e:
-                        print(f"Failed to open URL: {e}")
+                    self.open_uri(url)
+
+    def open_uri(self, url):
+        if is_file_uri(url):
+            exists = file_uri_exists(url)
+            if self.highlighter._file_exists_cache.get(url) != exists:
+                self.highlighter.refresh_file_links()
+            if not exists:
+                name = GLib.markup_escape_text(file_uri_name(url))
+                self._display_toast(Adw.Toast.new(_("File does not exist: {name}").format(name=name)))
+                return
+        parent = self.window if isinstance(self.window, Gtk.Window) else None
+        try:
+            if is_file_uri(url) and hasattr(Gtk, "FileLauncher"):
+                Gtk.FileLauncher.new(Gio.File.new_for_uri(url)).launch(parent, None, None)
+            elif hasattr(Gtk, "UriLauncher"):
+                Gtk.UriLauncher.new(url).launch(parent, None, None)
+            else:
+                Gio.AppInfo.launch_default_for_uri(url, None)
+        except Exception as e:
+            print(f"Failed to open URL: {e}")
+
+    def attach_file(self):
+        dialog = Gtk.FileDialog()
+        dialog.set_title(_("Attach File"))
+        dialog.open(self.window, None, self.on_attach_file_chosen)
+
+    def on_attach_file_chosen(self, dialog, result):
+        try:
+            gfile = dialog.open_finish(result)
+        except GLib.Error as e:
+            if "dismissed" not in str(e).lower():
+                print(f"Attach file error: {e}")
+            return
+        if gfile:
+            self.insert_attachments([gfile])
+            self.textview.grab_focus()
+
+    def on_files_dropped(self, target, value, x, y):
+        _bx, by = self.textview.window_to_buffer_coords(Gtk.TextWindowType.WIDGET, int(x), int(y))
+        drop_iter, _top = self.textview.get_line_at_y(by)
+        if not drop_iter.ends_line():
+            drop_iter.forward_to_line_end()
+        return self.insert_attachments(value.get_files(), drop_iter)
+
+    def insert_attachments(self, files, at_iter=None):
+        """Insert Markdown links for local files at ``at_iter`` or the selection."""
+        markdown = attachments_markdown(files)
+        if not markdown:
+            return False
+        self.buffer.begin_user_action()
+        try:
+            if at_iter is None:
+                self.buffer.delete_selection(True, self.textview.get_editable())
+                at_iter = self.buffer.get_iter_at_mark(self.buffer.get_insert())
+            self.buffer.insert(at_iter, self._pad_inline(at_iter, markdown))
+            self.buffer.place_cursor(at_iter)
+        finally:
+            self.buffer.end_user_action()
+        return True
+
+    def _pad_inline(self, at_iter, text):
+        if not at_iter.starts_line():
+            previous = at_iter.copy()
+            previous.backward_char()
+            if not previous.get_char().isspace():
+                text = " " + text
+        if not at_iter.ends_line() and not at_iter.get_char().isspace():
+            text += " "
+        return text
 
     def extract_url_at_iter(self, iter):
         off = iter.get_offset()
@@ -637,7 +707,6 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
         if (
             not should_be_pointer
             and is_ctrl
-            and config.get("detect_links", True)
             and getattr(self.highlighter, "code_note_header", None) is None
         ):
             buffer_x, buffer_y = self.textview.window_to_buffer_coords(

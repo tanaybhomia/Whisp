@@ -9,7 +9,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from unittest.mock import MagicMock, patch
-from gi.repository import GLib, Gtk
+from gi.repository import Adw, GLib, Gtk
 from whisp.editor import NoteEditor
 from whisp.editor_helpers import editor_paste
 from whisp.editor_helpers.editor_paste import strip_markdown
@@ -32,7 +32,7 @@ class TestMarkdownCheckboxConversion(unittest.TestCase):
 class TestEditor(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        Gtk.init()
+        Adw.init()
 
     def test_im_context_attached(self):
         editor = NoteEditor()
@@ -739,12 +739,19 @@ class TestEditor(unittest.TestCase):
                 win = Gtk.Window(default_width=400, default_height=220)
                 win.set_child(editor)
                 win.present()
+                import time
                 ctx = GLib.main_context_default()
-                for _ in range(8):
+                hit = None
+                for _ in range(100):
                     ctx.iteration(False)
-
-                r = editor.textview.get_iter_location(editor.buffer.get_iter_at_offset(s0[2]))
-                hit = editor._hit_test_link(float(r.x + 2), float(r.y + 2))
+                    r = editor.textview.get_iter_location(editor.buffer.get_iter_at_offset(s0[2]))
+                    li, _top = editor.textview.get_line_at_y(r.y + 2)
+                    _ly, lh = editor.textview.get_line_yrange(li)
+                    if lh > 0 and r.height > 0:
+                        hit = editor._hit_test_link(float(r.x + 2), float(r.y + 2))
+                        if hit is not None:
+                            break
+                    time.sleep(0.005)
                 self.assertIsNotNone(hit)
                 self.assertEqual(hit[4], "https://github.com/tanaybhomia/Whisp")
                 win.destroy()

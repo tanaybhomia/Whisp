@@ -50,6 +50,7 @@ class MarkdownHighlighter:
         self.code_blocks = []
         self.code_block_overlays = []
         self.bare_url_spans = []
+        self.md_link_spans = []
         self.shortened_link_overlays = []
         self.code_note_header = None
         self.create_tags()
@@ -196,8 +197,10 @@ class MarkdownHighlighter:
             return self.buffer.get_bounds()
         # Two screenfuls of slack each side so fast scroll stays in the band.
         margin = rect.height * 2
-        _, top = tv.get_iter_at_location(0, max(0, rect.y - margin))
-        _, bot = tv.get_iter_at_location(0, rect.y + rect.height + margin)
+        top, _ = tv.get_line_at_y(max(0, rect.y - margin))
+        bot, _ = tv.get_line_at_y(rect.y + rect.height + margin)
+        if not bot.ends_line():
+            bot.forward_to_line_end()
         return top, bot
 
     def on_cursor_moved(self, buffer, param):
@@ -249,6 +252,7 @@ class MarkdownHighlighter:
             self.code_blocks = []
             self.code_block_overlays = []
             self.bare_url_spans = []
+            self.md_link_spans = []
             self.shortened_link_overlays = []
             self.divider_offsets = []
             self.reminder_overlays = []
@@ -431,41 +435,56 @@ class MarkdownHighlighter:
                 self.buffer.apply_tag(self.tag_checkbox_checked, box_start, line_end)
 
         self.bare_url_spans = []
+        self.md_link_spans = []
         self.shortened_link_overlays = []
         detect_links = bool(config.get("detect_links", True))
         shorten_links = bool(detect_links and config.get("shorten_links", True))
 
-        md_link_spans: list[tuple[int, int]] = []
-        for m in re.finditer(r'\[(.*?)\]\((.*?)\)', text):
+        is_expanded_fn = (
+            getattr(self.editor, "_is_link_expanded", None)
+            if self.editor is not None else None
+        )
+        md_link_ranges: list[tuple[int, int]] = []
+        for m in re.finditer(r'\[([^\]\n]*)\]\(((?:[^()\s\n]|\([^()\s\n]*\))+)\)', text):
             if _in_fenced_block(m.start(), m.end()) or _in_inline_code(m.start(), m.end()):
                 continue
-            md_link_spans.append(m.span())
+            md_link_ranges.append(m.span())
             if not detect_links:
                 continue
-            text_start = self.buffer.get_iter_at_offset(m.start(1))
-            text_end = self.buffer.get_iter_at_offset(m.end(1))
-            self.buffer.apply_tag(self.tag_link, text_start, text_end)
-            
-            if wysiwyg:
-                # If cursor is not on the link, hide everything except the text
-                if not (m.start(0) <= cursor_offset <= m.end(0)):
-                    # Hide '['
-                    start_iter = self.buffer.get_iter_at_offset(m.start(0))
-                    end_iter = self.buffer.get_iter_at_offset(m.start(1))
-                    self.buffer.apply_tag(self.tag_invisible, start_iter, end_iter)
-                    
-                    # Hide '](url)'
-                    start_iter = self.buffer.get_iter_at_offset(m.end(1))
-                    end_iter = self.buffer.get_iter_at_offset(m.end(0))
-                    self.buffer.apply_tag(self.tag_invisible, start_iter, end_iter)
+
+            label_text = m.group(1)
+            url_text = m.group(2)
+            if label_text:
+                vis_s, vis_e = m.start(1), m.end(1)
+            else:
+                # Empty label `[](url)` highlights the embedded URL itself so it stays visible.
+                vis_s, vis_e = m.start(2), m.end(2)
+
+            self.buffer.apply_tag(
+                self.tag_link,
+                self.buffer.get_iter_at_offset(vis_s),
+                self.buffer.get_iter_at_offset(vis_e),
+            )
+            self.md_link_spans.append((m.start(0), m.end(0), vis_s, vis_e, url_text))
+
+            is_md_expanded = bool(is_expanded_fn(m.start(0), m.end(0))) if callable(is_expanded_fn) else False
+            if wysiwyg and not is_md_expanded and not (m.start(0) <= cursor_offset <= m.end(0)):
+                if vis_s > m.start(0):
+                    self.buffer.apply_tag(
+                        self.tag_invisible,
+                        self.buffer.get_iter_at_offset(m.start(0)),
+                        self.buffer.get_iter_at_offset(vis_s),
+                    )
+                if m.end(0) > vis_e:
+                    self.buffer.apply_tag(
+                        self.tag_invisible,
+                        self.buffer.get_iter_at_offset(vis_e),
+                        self.buffer.get_iter_at_offset(m.end(0)),
+                    )
 
         # Apply link formatting & non-destructive visual shortening for bare URLs
         if detect_links:
             seen_link_keys: dict[str, int] = {}
-            is_expanded_fn = (
-                getattr(self.editor, "_is_link_expanded", None)
-                if self.editor is not None else None
-            )
             for m in re.finditer(r'https?://[^\s<>]+', text):
                 u_start, u_end = m.span()
                 url = m.group(0)
@@ -476,7 +495,7 @@ class MarkdownHighlighter:
                     u_end -= 1
                 if not url or _in_fenced_block(u_start, u_end) or _in_inline_code(u_start, u_end):
                     continue
-                if any(not (u_end <= ls or u_start >= le) for ls, le in md_link_spans):
+                if any(not (u_end <= ls or u_start >= le) for ls, le in md_link_ranges):
                     continue
 
                 prefix_len = _bare_url_prefix_len(url)

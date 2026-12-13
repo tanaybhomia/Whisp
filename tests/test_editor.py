@@ -707,6 +707,50 @@ class TestEditor(unittest.TestCase):
             config.set("detect_links", old_detect)
             config.set("shorten_links", old_shorten)
 
+    def test_markdown_links_and_hit_testing_never_use_get_iter_at_location(self):
+        from unittest.mock import patch
+        from gi.repository import Gtk, GLib
+        from whisp.config import config
+
+        old_detect = config.get("detect_links", True)
+        try:
+            config.set("detect_links", True)
+            editor = NoteEditor()
+            text = (
+                "See [a] then [Whisp](https://github.com/tanaybhomia/Whisp) and "
+                "[](https://example.com/empty_label)\nEnd"
+            )
+            editor.buffer.set_text(text)
+            editor.buffer.place_cursor(editor.buffer.get_end_iter())
+
+            with patch.object(editor, "is_wysiwyg_enabled", return_value=True):
+                editor.highlighter.highlight()
+                # Only real [Whisp](...) and [](...) match; [a] does not swallow text into label.
+                self.assertEqual(len(editor.highlighter.md_link_spans), 2)
+                s0, s1 = editor.highlighter.md_link_spans
+                self.assertEqual(text[s0[2]:s0[3]], "Whisp")
+                self.assertEqual(s0[4], "https://github.com/tanaybhomia/Whisp")
+                # Empty []() highlights its URL so it does not vanish.
+                self.assertEqual(text[s1[2]:s1[3]], "https://example.com/empty_label")
+                self.assertFalse(
+                    editor.buffer.get_iter_at_offset(s1[2]).has_tag(editor.highlighter.tag_invisible)
+                )
+
+                win = Gtk.Window(default_width=400, default_height=220)
+                win.set_child(editor)
+                win.present()
+                ctx = GLib.main_context_default()
+                for _ in range(8):
+                    ctx.iteration(False)
+
+                r = editor.textview.get_iter_location(editor.buffer.get_iter_at_offset(s0[2]))
+                hit = editor._hit_test_link(float(r.x + 2), float(r.y + 2))
+                self.assertIsNotNone(hit)
+                self.assertEqual(hit[4], "https://github.com/tanaybhomia/Whisp")
+                win.destroy()
+        finally:
+            config.set("detect_links", old_detect)
+
 
 if __name__ == "__main__":
     unittest.main()

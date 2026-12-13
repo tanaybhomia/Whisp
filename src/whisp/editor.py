@@ -361,16 +361,82 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
                 return entry
         return None
 
+    def _find_md_link_span_at_offset(self, offset: int):
+        for entry in getattr(self.highlighter, "md_link_spans", []):
+            full_s, full_e = entry[0], entry[1]
+            if full_s <= offset <= full_e:
+                return entry
+        return None
+
+    def _hit_test_link(self, buffer_x: float, buffer_y: float):
+        """Return ``(full_s, full_e, vis_s, vis_e, url, kind)`` without calling get_iter_at_location."""
+        if not config.get("detect_links", True):
+            return None
+        if getattr(self.highlighter, "code_note_header", None) is not None:
+            return None
+
+        line_iter, _top = self.textview.get_line_at_y(int(buffer_y))
+        ly, lh = self.textview.get_line_yrange(line_iter)
+        if buffer_y < ly or buffer_y > ly + lh:
+            return None
+
+        line_start = line_iter.get_offset()
+        line_end_it = line_iter.copy()
+        if not line_end_it.ends_line():
+            line_end_it.forward_to_line_end()
+        line_end = line_end_it.get_offset()
+        buf_len = self.buffer.get_char_count()
+
+        candidates = []
+        for entry in getattr(self.highlighter, "md_link_spans", []):
+            full_s, full_e, vis_s, vis_e, url = entry
+            if full_e >= line_start and full_s <= line_end:
+                candidates.append((full_s, full_e, vis_s, vis_e, url, "md"))
+        for entry in getattr(self.highlighter, "bare_url_spans", []):
+            u_start, u_end, vis_start, vis_end, url, _sh, _dup = entry
+            if u_end >= line_start and u_start <= line_end:
+                candidates.append((u_start, u_end, vis_start, vis_end, url, "bare"))
+
+        for full_s, full_e, vis_s, vis_e, url, kind in candidates:
+            s_off = max(0, min(vis_s, buf_len))
+            e_off = max(s_off, min(vis_e, buf_len))
+            if e_off <= s_off:
+                continue
+            r_start = self.textview.get_iter_location(self.buffer.get_iter_at_offset(s_off))
+            r_last = self.textview.get_iter_location(self.buffer.get_iter_at_offset(e_off - 1))
+            right_x = float(r_last.x + max(1, r_last.width))
+
+            if r_start.y == r_last.y:
+                if (
+                    r_start.y <= buffer_y <= r_start.y + r_start.height
+                    and r_start.x <= buffer_x <= right_x
+                ):
+                    return (full_s, full_e, vis_s, vis_e, url, kind)
+            else:
+                if (
+                    (r_start.y <= buffer_y < r_start.y + r_start.height and buffer_x >= r_start.x)
+                    or (r_start.y + r_start.height <= buffer_y < r_last.y)
+                    or (r_last.y <= buffer_y <= r_last.y + r_last.height and buffer_x <= right_x)
+                ):
+                    return (full_s, full_e, vis_s, vis_e, url, kind)
+
+        return None
+
     def toggle_link_expanded_at_iter(self, iter_pos) -> bool:
-        """Toggle persistent expansion for the bare URL at ``iter_pos``."""
+        """Toggle persistent expansion for the bare URL or Markdown link at ``iter_pos``."""
         if not config.get("detect_links", True) or self._cursor_in_code_block():
             return False
-        entry = self._find_bare_url_span_at_offset(iter_pos.get_offset())
-        if entry is None:
-            return False
-        u_start, u_end, _vis_s, _vis_e, url, _is_shortened, _dup = entry
-        if len(url) <= 30:
-            return False
+        offset = iter_pos.get_offset()
+        entry = self._find_bare_url_span_at_offset(offset)
+        if entry is not None:
+            u_start, u_end, _vis_s, _vis_e, url, _is_shortened, _dup = entry
+            if len(url) <= 30:
+                return False
+        else:
+            md_entry = self._find_md_link_span_at_offset(offset)
+            if md_entry is None:
+                return False
+            u_start, u_end, _vis_s, _vis_e, _url = md_entry
 
         kept = []
         was_expanded = False
@@ -388,7 +454,7 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
         self._expanded_link_marks = kept
 
         if was_expanded:
-            # Move cursor just outside the URL if it was inside so shortening applies immediately.
+            # Move cursor just outside the URL if it was inside so shortening/hiding applies immediately.
             cur_off = self.buffer.get_iter_at_mark(self.buffer.get_insert()).get_offset()
             if u_start <= cur_off <= u_end:
                 buf_end = self.buffer.get_end_iter().get_offset()
@@ -489,19 +555,16 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
             window_x = int(x)
             window_y = int(y)
             buffer_x, buffer_y = self.textview.window_to_buffer_coords(Gtk.TextWindowType.WIDGET, window_x, window_y)
-            ok, click_iter = self.textview.get_iter_at_location(buffer_x, buffer_y)
+            link_hit = self._hit_test_link(buffer_x, buffer_y)
 
-            is_link_tag = ok and (
-                click_iter.has_tag(self.highlighter.tag_link)
-                or click_iter.has_tag(self.highlighter.tag_link_tail)
-            )
-            if is_link_tag:
+            if link_hit is not None:
+                _full_s, _full_e, vis_s, _vis_e, url, _kind = link_hit
                 if state & Gdk.ModifierType.SHIFT_MASK:
+                    click_iter = self.buffer.get_iter_at_offset(vis_s)
                     if self.toggle_link_expanded_at_iter(click_iter):
                         gesture.set_state(Gtk.EventSequenceState.CLAIMED)
                     return
 
-                url = self.extract_url_at_iter(click_iter)
                 if url:
                     gesture.set_state(Gtk.EventSequenceState.CLAIMED)
                     from gi.repository import Gio
@@ -511,9 +574,13 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
                         print(f"Failed to open URL: {e}")
 
     def extract_url_at_iter(self, iter):
-        bare_entry = self._find_bare_url_span_at_offset(iter.get_offset())
+        off = iter.get_offset()
+        bare_entry = self._find_bare_url_span_at_offset(off)
         if bare_entry is not None:
             return bare_entry[4]
+        md_entry = self._find_md_link_span_at_offset(off)
+        if md_entry is not None:
+            return md_entry[4]
 
         line_start = iter.copy()
         line_start.set_line_offset(0)
@@ -524,12 +591,12 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
         line_offset = iter.get_line_offset()
         
         # Check Markdown links [text](url)
-        for m in re.finditer(r'\[(.*?)\]\((.*?)\)', line_text):
+        for m in re.finditer(r'\[([^\]\n]*)\]\(((?:[^()\s\n]|\([^()\s\n]*\))+)\)', line_text):
             if m.start(0) <= line_offset <= m.end(0):
                 return m.group(2)
                 
         # Check bare URLs
-        for m in re.finditer(r'(?<!\()https?://[^\s<>]+', line_text):
+        for m in re.finditer(r'https?://[^\s<>]+', line_text):
             if m.start(0) <= line_offset <= m.end(0):
                 url = m.group(0)
                 while url and url[-1] in ".,;:!?)":
@@ -576,8 +643,7 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
             buffer_x, buffer_y = self.textview.window_to_buffer_coords(
                 Gtk.TextWindowType.WIDGET, int(self.last_mouse_x), int(self.last_mouse_y)
             )
-            ok, it = self.textview.get_iter_at_location(buffer_x, buffer_y)
-            if ok and (it.has_tag(self.highlighter.tag_link) or it.has_tag(self.highlighter.tag_link_tail)):
+            if self._hit_test_link(buffer_x, buffer_y) is not None:
                 should_be_pointer = True
                 
         if should_be_pointer and not self.is_pointer_cursor:

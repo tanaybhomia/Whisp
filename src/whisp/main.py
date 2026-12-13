@@ -99,9 +99,20 @@ class WhispApp(Adw.Application):
             .paper-blank { background-image: none; }
             
             /* Snippet styling */
-            .theme-snippet-btn {
-                padding: 4px;
+            .theme-live-preview {
                 border-radius: 12px;
+                border: 1px solid alpha(currentColor, 0.14);
+                background-color: @view_bg_color;
+                padding: 12px 14px;
+            }
+            .theme-live-preview-textview,
+            .theme-live-preview-textview text {
+                background-color: transparent;
+                background-image: none;
+            }
+            .theme-snippet-btn {
+                padding: 3px;
+                border-radius: 10px;
                 border: 2px solid transparent;
             }
             .theme-snippet-btn:checked {
@@ -109,12 +120,12 @@ class WhispApp(Adw.Application):
                 background-color: transparent;
             }
             .theme-snippet-preview {
-                min-width: 120px;
-                min-height: 80px;
-                border-radius: 8px;
+                min-width: 64px;
+                min-height: 44px;
+                border-radius: 7px;
                 border: 1px solid alpha(currentColor, 0.15);
                 background-color: @view_bg_color;
-                padding: 12px 8px;
+                padding: 8px 8px;
             }
             .fake-text-line {
                 background-color: alpha(currentColor, 0.3);

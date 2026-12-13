@@ -587,6 +587,208 @@ class TestEditor(unittest.TestCase):
         self.assertTrue(editor.handle_tab())
         self.assertEqual(editor.buffer.get_text(*editor.buffer.get_bounds(), False), "- Parent\n    - ")
 
+    def test_ctrl_backspace_and_ctrl_delete_stay_on_current_line(self):
+        editor = NoteEditor()
+
+        # Indented line below text: Ctrl+Backspace removes indent only, leaves line above intact
+        editor.buffer.set_text("this is a new thing I am trying\n    ")
+        editor.buffer.place_cursor(editor.buffer.get_end_iter())
+        self.assertTrue(editor.handle_ctrl_backspace())
+        self.assertEqual(
+            editor.buffer.get_text(*editor.buffer.get_bounds(), False),
+            "this is a new thing I am trying\n",
+        )
+
+        # Pressing Ctrl+Backspace again at column 0 stops cleanly instead of deleting "trying"
+        self.assertTrue(editor.handle_ctrl_backspace())
+        self.assertEqual(
+            editor.buffer.get_text(*editor.buffer.get_bounds(), False),
+            "this is a new thing I am trying\n",
+        )
+
+        # Mid-word on indented line delegates to GTK word delete (returns False)
+        editor.buffer.set_text("line above\n    hello")
+        editor.buffer.place_cursor(editor.buffer.get_end_iter())
+        self.assertFalse(editor.handle_ctrl_backspace())
+
+        # Ctrl+Delete before trailing spaces clamps to end of current line
+        editor.buffer.set_text("hello   \nnext line")
+        editor.buffer.place_cursor(editor.buffer.get_iter_at_offset(5))
+        self.assertTrue(editor.handle_ctrl_delete())
+        self.assertEqual(
+            editor.buffer.get_text(*editor.buffer.get_bounds(), False),
+            "hello\nnext line",
+        )
+
+        # Ctrl+Delete at line end stops cleanly without pulling from next line
+        self.assertTrue(editor.handle_ctrl_delete())
+        self.assertEqual(
+            editor.buffer.get_text(*editor.buffer.get_bounds(), False),
+            "hello\nnext line",
+        )
+
+    def test_visual_link_shortening_expand_copy_duplicates_and_toggles(self):
+        from unittest.mock import patch, MagicMock
+        import cairo
+        from whisp.config import config
+
+        old_detect = config.get("detect_links", True)
+        old_shorten = config.get("shorten_links", True)
+        try:
+            config.set("detect_links", True)
+            config.set("shorten_links", True)
+
+            editor = NoteEditor()
+            url1 = "https://github.com/tanaybhomia/Whisp/issues/93"
+            url2 = "https://github.com/tanaybhomia/Whisp/issues/93"
+            text = f"Check {url1}\nAlso {url2}\nEnd"
+            editor.buffer.set_text(text)
+
+            # While cursor is inside url1, url1 stays expanded and url2 shortens.
+            editor.buffer.place_cursor(editor.buffer.get_iter_at_offset(text.index(url1) + 5))
+            editor.highlighter.highlight()
+            spans = editor.highlighter.bare_url_spans
+            self.assertEqual(len(spans), 2)
+            self.assertFalse(spans[0][5])  # url1 not shortened while cursor inside
+            self.assertTrue(spans[1][5])   # url2 shortened
+            self.assertEqual(spans[1][6], 2)  # duplicate counter [2]
+
+            # Buffer text stays 100% untouched original URLs.
+            self.assertEqual(editor.buffer.get_text(*editor.buffer.get_bounds(), True), text)
+
+            # Cursor leaves both URLs -> both shorten cleanly.
+            editor.buffer.place_cursor(editor.buffer.get_end_iter())
+            editor.highlighter.highlight()
+            spans = editor.highlighter.bare_url_spans
+            self.assertTrue(spans[0][5])
+            self.assertTrue(spans[1][5])
+            self.assertEqual(len(editor.highlighter.shortened_link_overlays), 2)
+
+            # Cairo overlay renders ellipsis + [2] badge without error.
+            surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 420, 260)
+            cr = cairo.Context(surface)
+            editor.textview.set_size_request(420, 260)
+            editor.draw_dividers(editor.textview, cr, 420, 260)
+
+            # Selecting only the visible shortened part copies the full URL.
+            u_start, _u_end, vis_start, vis_end, _u, _sh, _dup = spans[0]
+            editor.buffer.select_range(
+                editor.buffer.get_iter_at_offset(vis_start),
+                editor.buffer.get_iter_at_offset(vis_end),
+            )
+            fake_cb = MagicMock()
+            with patch.object(editor.textview, "get_clipboard", return_value=fake_cb):
+                self.assertTrue(editor.handle_shortened_link_copy())
+            fake_cb.set.assert_called_once_with(url1)
+
+            # Ctrl+Shift+Click toggle expands link persistently even when cursor leaves.
+            toggle_it = editor.buffer.get_iter_at_offset(vis_start + 2)
+            self.assertTrue(editor.toggle_link_expanded_at_iter(toggle_it))
+            editor.buffer.place_cursor(editor.buffer.get_end_iter())
+            editor.highlighter.highlight()
+            self.assertFalse(editor.highlighter.bare_url_spans[0][5])  # stayed expanded
+
+            # Toggling again re-shortens it.
+            self.assertTrue(editor.toggle_link_expanded_at_iter(editor.buffer.get_iter_at_offset(u_start + 3)))
+            self.assertTrue(editor.highlighter.bare_url_spans[0][5])
+
+            # Turning shorten_links off keeps full URLs highlighted but unshortened.
+            config.set("shorten_links", False)
+            editor.highlighter.highlight()
+            self.assertTrue(all(not s[5] for s in editor.highlighter.bare_url_spans))
+            self.assertTrue(editor.buffer.get_iter_at_offset(u_start).has_tag(editor.highlighter.tag_link))
+
+            # Turning detect_links off disables link highlighting completely.
+            config.set("detect_links", False)
+            editor.highlighter.highlight()
+            self.assertEqual(editor.highlighter.bare_url_spans, [])
+            self.assertFalse(editor.buffer.get_iter_at_offset(u_start).has_tag(editor.highlighter.tag_link))
+        finally:
+            config.set("detect_links", old_detect)
+            config.set("shorten_links", old_shorten)
+
+    def test_markdown_links_and_hit_testing_never_use_get_iter_at_location(self):
+        from unittest.mock import patch
+        from gi.repository import Gtk, GLib
+        from whisp.config import config
+
+        old_detect = config.get("detect_links", True)
+        try:
+            config.set("detect_links", True)
+            editor = NoteEditor()
+            text = (
+                "See [a] then [Whisp](https://github.com/tanaybhomia/Whisp) and "
+                "[](https://example.com/empty_label)\nEnd"
+            )
+            editor.buffer.set_text(text)
+            editor.buffer.place_cursor(editor.buffer.get_end_iter())
+
+            with patch.object(editor, "is_wysiwyg_enabled", return_value=True):
+                editor.highlighter.highlight()
+                # Only real [Whisp](...) and [](...) match; [a] does not swallow text into label.
+                self.assertEqual(len(editor.highlighter.md_link_spans), 2)
+                s0, s1 = editor.highlighter.md_link_spans
+                self.assertEqual(text[s0[2]:s0[3]], "Whisp")
+                self.assertEqual(s0[4], "https://github.com/tanaybhomia/Whisp")
+                # Empty []() highlights its URL so it does not vanish.
+                self.assertEqual(text[s1[2]:s1[3]], "https://example.com/empty_label")
+                self.assertFalse(
+                    editor.buffer.get_iter_at_offset(s1[2]).has_tag(editor.highlighter.tag_invisible)
+                )
+
+                win = Gtk.Window(default_width=400, default_height=220)
+                win.set_child(editor)
+                win.present()
+                ctx = GLib.main_context_default()
+                for _ in range(8):
+                    ctx.iteration(False)
+
+                r = editor.textview.get_iter_location(editor.buffer.get_iter_at_offset(s0[2]))
+                hit = editor._hit_test_link(float(r.x + 2), float(r.y + 2))
+                self.assertIsNotNone(hit)
+                self.assertEqual(hit[4], "https://github.com/tanaybhomia/Whisp")
+                win.destroy()
+        finally:
+            config.set("detect_links", old_detect)
+
+    def test_insert_markdown_link_shortcut(self):
+        editor = NoteEditor()
+
+        # No selection: inserts []() with cursor placed inside []
+        editor.buffer.set_text("hello ")
+        editor.buffer.place_cursor(editor.buffer.get_end_iter())
+        self.assertTrue(editor.insert_markdown_link())
+        self.assertEqual(editor.buffer.get_text(*editor.buffer.get_bounds(), False), "hello []()")
+        self.assertEqual(editor.buffer.get_iter_at_mark(editor.buffer.get_insert()).get_offset(), 7)
+
+        # Text selected: wraps as [text]() with cursor placed inside ()
+        editor.buffer.set_text("Check Whisp Docs here")
+        editor.buffer.select_range(
+            editor.buffer.get_iter_at_offset(6),
+            editor.buffer.get_iter_at_offset(16),
+        )
+        self.assertTrue(editor.insert_markdown_link())
+        self.assertEqual(
+            editor.buffer.get_text(*editor.buffer.get_bounds(), False),
+            "Check [Whisp Docs]() here",
+        )
+        self.assertEqual(editor.buffer.get_iter_at_mark(editor.buffer.get_insert()).get_offset(), 19)
+
+        # URL selected: wraps as [](url) with cursor placed inside []
+        editor.buffer.set_text("https://example.com")
+        editor.buffer.select_range(editor.buffer.get_start_iter(), editor.buffer.get_end_iter())
+        self.assertTrue(editor.insert_markdown_link())
+        self.assertEqual(
+            editor.buffer.get_text(*editor.buffer.get_bounds(), False),
+            "[](https://example.com)",
+        )
+        self.assertEqual(editor.buffer.get_iter_at_mark(editor.buffer.get_insert()).get_offset(), 1)
+
+        # Disabled inside fenced code blocks
+        editor.buffer.set_text("```python\nx = 1\n```")
+        editor.buffer.place_cursor(editor.buffer.get_iter_at_offset(12))
+        self.assertFalse(editor.insert_markdown_link())
+
 
 if __name__ == "__main__":
     unittest.main()

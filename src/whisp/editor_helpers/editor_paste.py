@@ -471,16 +471,17 @@ class EditorPasteMixin:
         self._display_toast(Adw.Toast.new(msg))
         return False
 
+    def _in_code_context(self) -> bool:
+        fn = getattr(self, "_cursor_in_code_block", None)
+        return bool(fn()) if callable(fn) else False
+
     def on_smart_paste_read(self, clipboard, result):
         try:
             text = clipboard.read_text_finish(result)
             if text:
-                markdown_link = _format_short_markdown_link(text.strip())
-                inserted = markdown_link if markdown_link is not None else text
-
                 def do_insert():
                     self.buffer.delete_selection(True, self.textview.get_editable())
-                    self.buffer.insert_at_cursor(inserted)
+                    self.buffer.insert_at_cursor(text)
                     return False
 
                 GLib.idle_add(do_insert)
@@ -488,7 +489,7 @@ class EditorPasteMixin:
             pass
 
     def paste_plain_text(self):
-        """Paste clipboard text with Markdown formatting stripped."""
+        """Paste clipboard text with Markdown formatting stripped (preserved inside code)."""
         clipboard = self.textview.get_clipboard()
         clipboard.read_text_async(None, self.on_clipboard_read)
 
@@ -496,7 +497,7 @@ class EditorPasteMixin:
         try:
             text = clipboard.read_text_finish(result)
             if text:
-                cleaned = strip_markdown(text)
+                cleaned = text if self._in_code_context() else strip_markdown(text)
 
                 def do_insert():
                     self.buffer.delete_selection(True, self.textview.get_editable())
@@ -508,32 +509,13 @@ class EditorPasteMixin:
             pass
 
     def shorten_link(self):
-        """Convert the selected or under-cursor long URL into a Markdown link."""
-        bounds = self.buffer.get_selection_bounds()
-        start = end = None
-
-        if bounds:
-            start, end = bounds
-        else:
+        """Toggle visual expand/shorten state for the URL under cursor."""
+        if self._in_code_context():
+            return
+        toggle_fn = getattr(self, "toggle_link_expanded_at_iter", None)
+        if callable(toggle_fn):
             insert_iter = self.buffer.get_iter_at_mark(self.buffer.get_insert())
-            start = insert_iter.copy()
-            end = insert_iter.copy()
-
-            while start.backward_char():
-                if start.get_char() in (' ', '\n', '\t'):
-                    start.forward_char()
-                    break
-
-            while end.forward_char():
-                if end.get_char() in (' ', '\n', '\t'):
-                    break
-
-        url = self.buffer.get_text(start, end, False).strip()
-        markdown_link = _format_short_markdown_link(url)
-        if markdown_link is not None:
-            start_mark = self.buffer.create_mark(None, start, True)
-            end_mark = self.buffer.create_mark(None, end, False)
-            GLib.idle_add(self.replace_mark_range, start_mark, end_mark, markdown_link)
+            toggle_fn(insert_iter)
 
     def replace_mark_range(self, start_mark, end_mark, new_text):
         start = self.buffer.get_iter_at_mark(start_mark)

@@ -11,6 +11,7 @@
   --accent-hover: #089b9b;
   --overlay-tint: rgba(30, 30, 30, 0.15); /* Tint for pills/buttons */
   --font-primary: "Adwaita Sans", Cantarell, Inter, sans-serif;
+  --font-mono: "Adwaita Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 html {
@@ -1075,6 +1076,18 @@ details.nav-group summary::-webkit-details-marker {
 
 .manual-section ul li {
   margin-bottom: 0.5rem;
+}
+
+.manual-section code,
+.battery-card code,
+.feature-item-subtitle code {
+  font-family: var(--font-mono, "JetBrains Mono", "Adwaita Mono", ui-monospace, monospace);
+  font-size: 0.88em;
+  background: rgba(128, 128, 128, 0.14);
+  color: var(--text-primary);
+  padding: 0.14em 0.45em;
+  border-radius: 6px;
+  font-weight: 500;
 }
 
 .manual-content hr {

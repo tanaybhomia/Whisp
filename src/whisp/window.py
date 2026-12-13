@@ -231,11 +231,12 @@ class WhispWindow(Adw.ApplicationWindow):
         self.header_start_stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
         self.header_start_stack.set_transition_duration(200)
 
-        editor_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        editor_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         # Delete Note Button
         self.del_btn = Gtk.Button(icon_name="user-trash-symbolic")
+        self.del_btn.set_tooltip_text(_("Delete Note"))
         self.del_btn.set_action_name("win.delete-note")
-        self.del_btn.add_css_class("destructive-action")
+        self.del_btn.add_css_class("error")
         editor_box.append(self.del_btn)
 
         # WYSIWYG Toggle Button

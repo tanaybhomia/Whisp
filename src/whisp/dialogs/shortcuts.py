@@ -156,7 +156,13 @@ SHORTCUTS_XML = """
         </child>
         <child>
           <object class="AdwShortcutsItem">
-            <property name="title">Shorten Selected URL</property>
+            <property name="title">Insert Markdown Link</property>
+            <property name="accelerator">&lt;Primary&gt;k</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwShortcutsItem">
+            <property name="title">Expand / Shorten Link</property>
             <property name="accelerator">&lt;Primary&gt;&lt;Shift&gt;l</property>
           </object>
         </child>

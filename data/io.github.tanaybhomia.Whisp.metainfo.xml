@@ -37,11 +37,13 @@
     <p>Whisp is a gesture-driven note-taking application designed for GNOME.</p>
     <p>Features include:</p>
     <ul>
-      <li>Live Markdown formatting (bold, italics, headers, code, lists)</li>
+      <li>Live Markdown formatting (bold, italics, headers, code blocks, lists)</li>
       <li>Swipe navigation between notes</li>
-      <li>Searchable notes directly throught gnome overview</li>
+      <li>Searchable notes directly through GNOME Overview</li>
       <li>Smart Paste OCR to instantly extract and format text from pasted images</li>
       <li>Perform actions with Text Expansions</li>
+      <li>Natural-language inline reminders via <code>@remindme</code> with desktop notifications</li>
+      <li>Multi-language syntax highlighting for fenced code blocks and <code>code:</code> notes</li>
     </ul>
   </description>
 
@@ -75,6 +77,22 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="1.9.0" date="2026-12-11">
+      <description>
+        <p><em>Smart Reminders, Syntax Highlighting, and Live Preferences Preview</em></p>
+        <p><em>New Features</em></p>
+        <ul>
+          <li>Smart Reminders: Type <code>@remindme</code> with natural dates or times (such as <code>at 6pm</code>, <code>tomorrow</code>, or <code>in 20 mins</code>) and press Enter to schedule native desktop notifications, with completed lines automatically struck through.</li>
+          <li>Code Blocks &amp; Code Notes: Multi-language syntax highlighting for fenced code blocks (<code>```py</code>) and full-note <code>code: lang</code> mode, featuring a GNOME card with a one-click Copy button in WYSIWYG mode, smart indentation, and <code>Ctrl+C</code> quick block copying.</li>
+          <li>Default Code Language &amp; Live Preview: Configure a fallback language for unnamed code blocks in Preferences and preview your Paper Theme, font, and line spacing live.</li>
+        </ul>
+        <p><em>Fixes &amp; Polish</em></p>
+        <ul>
+          <li>Refined header bar spacing and flat Delete icon styling to match GNOME HIG.</li>
+          <li>Fixed pinned tabs ordering in Notes Overview and <code>Tab</code> key cursor indentation mid-line.</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.8.0" date="2026-12-03">
       <description>
         <p><em>Notes Overview, In-Note Search, and Find &amp; Replace</em></p>

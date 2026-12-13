@@ -32,6 +32,15 @@ class TestPreferences(unittest.TestCase):
         self.assertEqual(snippet.theme_id, "blank")
         self.assertTrue(snippet.has_css_class("theme-snippet-btn"))
 
+    def test_live_preview_card_updates_on_theme_toggle(self):
+        self.assertTrue(hasattr(self.dialog, "preview_card"))
+        self.assertTrue(hasattr(self.dialog, "preview_textview"))
+        snippet = ThemeSnippet("grid")
+        snippet.set_active(True)
+        self.dialog.on_theme_snippet_toggled(snippet)
+        self.assertEqual(config.get("paper_theme"), "grid")
+        self.assertTrue(self.dialog.preview_card.has_css_class("paper-grid"))
+
     def test_spacing_changed(self):
         dropdown = MagicMock()
         dropdown.get_selected_item().get_string.return_value = "1.5"
@@ -44,6 +53,22 @@ class TestPreferences(unittest.TestCase):
         switch.get_active.return_value = False
         self.dialog.on_confirm_delete_changed(switch, None)
         self.assertFalse(config.get("confirm_delete"))
+
+    def test_link_switches_changed(self):
+        old_d = config.get("detect_links", True)
+        old_s = config.get("shorten_links", True)
+        try:
+            sw = MagicMock()
+            sw.get_active.return_value = False
+            self.dialog.on_shorten_links_changed(sw, None)
+            self.assertFalse(config.get("shorten_links"))
+
+            self.dialog.on_detect_links_changed(sw, None)
+            self.assertFalse(config.get("detect_links"))
+            self.assertFalse(self.dialog.shorten_links_row.get_sensitive())
+        finally:
+            config.set("detect_links", old_d)
+            config.set("shorten_links", old_s)
 
     def test_startup_behavior_changed(self):
         dropdown = MagicMock()

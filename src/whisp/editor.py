@@ -6,13 +6,20 @@ import gettext
 import locale
 from pathlib import Path
 import weakref
-from gi.repository import Gtk, GLib, Gdk, Adw, Graphene, Pango
+import gi
+gi.require_version("PangoCairo", "1.0")
+from gi.repository import Gtk, GLib, Gdk, Adw, Graphene, Pango, PangoCairo
 import threading
 
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from whisp.window import WhispWindow
 
+from whisp.code_highlighter import (
+    find_code_note_header,
+    find_fenced_code_blocks,
+    format_language_label,
+)
 from whisp.config import config
 from whisp.highlighter import MarkdownHighlighter, get_system_accent_colors
 from whisp.text_search import body_match_offsets
@@ -76,6 +83,11 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
         self.reminder_manager = reminder_manager
         self._reminder_sync_timeout_id = 0
         self._updating_reminder_strike = False
+        self._code_copy_rects = []
+        self._copied_code_span = None
+        self._copy_reset_timeout_id = 0
+        self._hovering_copy_rect = None
+        self._expanded_link_marks = []
         self.last_toast_message = None
         self.highlighter = MarkdownHighlighter(self.buffer, editor=self)
         self._connect_style_manager()
@@ -122,19 +134,10 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
             return False
             
         def on_ctrl_backspace(w, a):
-            if not self.buffer.get_has_selection():
-                insert_mark = self.buffer.get_insert()
-                cursor_iter = self.buffer.get_iter_at_mark(insert_mark)
-                line_start = cursor_iter.copy()
-                line_start.set_line_offset(0)
-                text_before = self.buffer.get_text(line_start, cursor_iter, False)
-                
-                if cursor_iter.equal(line_start):
-                    return True
-                if re.match(r'^(\s*[-*+]|\s*[☐☑])\s*$', text_before):
-                    self.buffer.delete(line_start, cursor_iter)
-                    return True
-            return False
+            return self.handle_ctrl_backspace()
+
+        def on_ctrl_delete(w, a):
+            return self.handle_ctrl_delete()
             
         def on_hash(w, a):
             if not self.buffer.get_has_selection():
@@ -150,8 +153,16 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
             
         add_sc(Gdk.KEY_BackSpace, 0, on_backspace)
         add_sc(Gdk.KEY_BackSpace, Gdk.ModifierType.CONTROL_MASK, on_ctrl_backspace)
+        add_sc(Gdk.KEY_Delete, Gdk.ModifierType.CONTROL_MASK, on_ctrl_delete)
         add_sc(Gdk.KEY_numbersign, 0, on_hash)
         
+        def cb_copy(w, a):
+            if self.handle_shortened_link_copy():
+                return True
+            return self.handle_code_copy_shortcut()
+        add_sc(Gdk.KEY_c, Gdk.ModifierType.CONTROL_MASK, cb_copy)
+        add_sc(Gdk.KEY_C, Gdk.ModifierType.CONTROL_MASK, cb_copy)
+
         def cb_paste(w, a):
             self.handle_smart_paste()
             return True
@@ -239,6 +250,8 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
         margin = 14 if compact else 32
         self.textview.set_left_margin(margin)
         self.textview.set_right_margin(margin)
+        if hasattr(self, "highlighter"):
+            self.highlighter.highlight()
 
     def on_autocomplete_row_activated(self, listbox, row):
         if hasattr(row, 'cmd_match'):
@@ -256,16 +269,302 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
             elif alloc.y + alloc.height > adj.get_value() + adj.get_page_size():
                 adj.set_value(alloc.y + alloc.height - adj.get_page_size())
 
+    def _textview_point_to_overlay(self, x: float, y: float) -> tuple[float, float]:
+        if hasattr(self.textview, "compute_point"):
+            pt = Graphene.Point()
+            pt.init(float(x), float(y))
+            ok, out = self.textview.compute_point(self.divider_layer, pt)
+            if ok:
+                return float(out.x), float(out.y)
+        return float(x), float(y)
+
+    def _find_copy_rect_at(self, tx: float, ty: float):
+        ox, oy = self._textview_point_to_overlay(tx, ty)
+        for rect in self._code_copy_rects:
+            rx, ry, rw, rh, cs, ce = rect
+            if rx <= ox <= rx + rw and ry <= oy <= ry + rh:
+                return rect
+        return None
+
+    def handle_ctrl_backspace(self) -> bool:
+        """Delete previous word on current line without crossing onto the line above."""
+        if self.buffer.get_has_selection():
+            return False
+        cursor_iter = self.buffer.get_iter_at_mark(self.buffer.get_insert())
+        line_start = cursor_iter.copy()
+        line_start.set_line_offset(0)
+
+        if cursor_iter.equal(line_start):
+            return True
+
+        text_before = self.buffer.get_text(line_start, cursor_iter, False)
+        target = cursor_iter.copy()
+        moved = target.backward_word_start()
+        if (
+            not moved
+            or target.compare(line_start) < 0
+            or re.match(r'^(\s*[-*+]|\s*[☐☑])\s*$', text_before)
+        ):
+            self.buffer.begin_user_action()
+            try:
+                self.buffer.delete(line_start, cursor_iter)
+            finally:
+                self.buffer.end_user_action()
+            return True
+        return False
+
+    def handle_ctrl_delete(self) -> bool:
+        """Delete next word on current line without crossing onto the line below."""
+        if self.buffer.get_has_selection():
+            return False
+        cursor_iter = self.buffer.get_iter_at_mark(self.buffer.get_insert())
+        line_end = cursor_iter.copy()
+        if not line_end.ends_line():
+            line_end.forward_to_line_end()
+
+        if cursor_iter.equal(line_end):
+            return True
+
+        target = cursor_iter.copy()
+        moved = target.forward_word_end()
+        if not moved or target.compare(line_end) > 0:
+            self.buffer.begin_user_action()
+            try:
+                self.buffer.delete(cursor_iter, line_end)
+            finally:
+                self.buffer.end_user_action()
+            return True
+        return False
+
+    def _is_link_expanded(self, start_off: int, end_off: int) -> bool:
+        alive = []
+        found = False
+        for s_mark, e_mark in getattr(self, "_expanded_link_marks", []):
+            if s_mark.get_deleted() or e_mark.get_deleted():
+                continue
+            ms = self.buffer.get_iter_at_mark(s_mark).get_offset()
+            me = self.buffer.get_iter_at_mark(e_mark).get_offset()
+            if me <= ms:
+                self.buffer.delete_mark(s_mark)
+                self.buffer.delete_mark(e_mark)
+                continue
+            alive.append((s_mark, e_mark))
+            if not (end_off <= ms or start_off >= me):
+                found = True
+        self._expanded_link_marks = alive
+        return found
+
+    def _find_bare_url_span_at_offset(self, offset: int):
+        for entry in getattr(self.highlighter, "bare_url_spans", []):
+            u_start, u_end = entry[0], entry[1]
+            if u_start <= offset <= u_end:
+                return entry
+        return None
+
+    def _find_md_link_span_at_offset(self, offset: int):
+        for entry in getattr(self.highlighter, "md_link_spans", []):
+            full_s, full_e = entry[0], entry[1]
+            if full_s <= offset <= full_e:
+                return entry
+        return None
+
+    def _hit_test_link(self, buffer_x: float, buffer_y: float):
+        """Return ``(full_s, full_e, vis_s, vis_e, url, kind)`` without calling get_iter_at_location."""
+        if not config.get("detect_links", True):
+            return None
+        if getattr(self.highlighter, "code_note_header", None) is not None:
+            return None
+
+        line_iter, _top = self.textview.get_line_at_y(int(buffer_y))
+        ly, lh = self.textview.get_line_yrange(line_iter)
+        if buffer_y < ly or buffer_y > ly + lh:
+            return None
+
+        line_start = line_iter.get_offset()
+        line_end_it = line_iter.copy()
+        if not line_end_it.ends_line():
+            line_end_it.forward_to_line_end()
+        line_end = line_end_it.get_offset()
+        buf_len = self.buffer.get_char_count()
+
+        candidates = []
+        for entry in getattr(self.highlighter, "md_link_spans", []):
+            full_s, full_e, vis_s, vis_e, url = entry
+            if full_e >= line_start and full_s <= line_end:
+                candidates.append((full_s, full_e, vis_s, vis_e, url, "md"))
+        for entry in getattr(self.highlighter, "bare_url_spans", []):
+            u_start, u_end, vis_start, vis_end, url, _sh, _dup = entry
+            if u_end >= line_start and u_start <= line_end:
+                candidates.append((u_start, u_end, vis_start, vis_end, url, "bare"))
+
+        for full_s, full_e, vis_s, vis_e, url, kind in candidates:
+            s_off = max(0, min(vis_s, buf_len))
+            e_off = max(s_off, min(vis_e, buf_len))
+            if e_off <= s_off:
+                continue
+            r_start = self.textview.get_iter_location(self.buffer.get_iter_at_offset(s_off))
+            r_last = self.textview.get_iter_location(self.buffer.get_iter_at_offset(e_off - 1))
+            right_x = float(r_last.x + max(1, r_last.width))
+
+            if r_start.y == r_last.y:
+                if (
+                    r_start.y <= buffer_y <= r_start.y + r_start.height
+                    and r_start.x <= buffer_x <= right_x
+                ):
+                    return (full_s, full_e, vis_s, vis_e, url, kind)
+            else:
+                if (
+                    (r_start.y <= buffer_y < r_start.y + r_start.height and buffer_x >= r_start.x)
+                    or (r_start.y + r_start.height <= buffer_y < r_last.y)
+                    or (r_last.y <= buffer_y <= r_last.y + r_last.height and buffer_x <= right_x)
+                ):
+                    return (full_s, full_e, vis_s, vis_e, url, kind)
+
+        return None
+
+    def toggle_link_expanded_at_iter(self, iter_pos) -> bool:
+        """Toggle persistent expansion for the bare URL or Markdown link at ``iter_pos``."""
+        if not config.get("detect_links", True) or self._cursor_in_code_block():
+            return False
+        offset = iter_pos.get_offset()
+        entry = self._find_bare_url_span_at_offset(offset)
+        if entry is not None:
+            u_start, u_end, _vis_s, _vis_e, url, _is_shortened, _dup = entry
+            if len(url) <= 30:
+                return False
+        else:
+            md_entry = self._find_md_link_span_at_offset(offset)
+            if md_entry is None:
+                return False
+            u_start, u_end, _vis_s, _vis_e, _url = md_entry
+
+        kept = []
+        was_expanded = False
+        for s_mark, e_mark in getattr(self, "_expanded_link_marks", []):
+            if s_mark.get_deleted() or e_mark.get_deleted():
+                continue
+            ms = self.buffer.get_iter_at_mark(s_mark).get_offset()
+            me = self.buffer.get_iter_at_mark(e_mark).get_offset()
+            if not (u_end <= ms or u_start >= me):
+                self.buffer.delete_mark(s_mark)
+                self.buffer.delete_mark(e_mark)
+                was_expanded = True
+            else:
+                kept.append((s_mark, e_mark))
+        self._expanded_link_marks = kept
+
+        if was_expanded:
+            # Move cursor just outside the URL if it was inside so shortening/hiding applies immediately.
+            cur_off = self.buffer.get_iter_at_mark(self.buffer.get_insert()).get_offset()
+            if u_start <= cur_off <= u_end:
+                buf_end = self.buffer.get_end_iter().get_offset()
+                if u_end < buf_end:
+                    self.buffer.place_cursor(self.buffer.get_iter_at_offset(u_end + 1))
+                elif u_start > 0:
+                    self.buffer.place_cursor(self.buffer.get_iter_at_offset(u_start - 1))
+        else:
+            s_it = self.buffer.get_iter_at_offset(u_start)
+            e_it = self.buffer.get_iter_at_offset(u_end)
+            self._expanded_link_marks.append((
+                self.buffer.create_mark(None, s_it, True),
+                self.buffer.create_mark(None, e_it, False),
+            ))
+            self.buffer.place_cursor(iter_pos)
+
+        self.highlighter.highlight()
+        return True
+
+    def handle_shortened_link_copy(self) -> bool:
+        """Ensure copying a visually shortened URL places the full URL on the clipboard."""
+        if not self.buffer.get_has_selection():
+            return False
+        sel_start, sel_end = self.buffer.get_selection_bounds()
+        s_off = sel_start.get_offset()
+        e_off = sel_end.get_offset()
+        copy_s, copy_e = s_off, e_off
+
+        for entry in getattr(self.highlighter, "bare_url_spans", []):
+            u_start, u_end, vis_start, vis_end, _url, is_shortened, _dup = entry
+            if is_shortened and s_off < vis_end and e_off > vis_start:
+                copy_s = min(copy_s, u_start)
+                copy_e = max(copy_e, u_end)
+
+        if (copy_s, copy_e) == (s_off, e_off):
+            return False
+
+        full_text = self.buffer.get_text(
+            self.buffer.get_iter_at_offset(copy_s),
+            self.buffer.get_iter_at_offset(copy_e),
+            True,
+        )
+        self.textview.get_clipboard().set(full_text)
+        return True
+
+    def handle_code_copy_shortcut(self) -> bool:
+        """With no selection inside a code block or code note, Ctrl+C copies its code."""
+        if self.buffer.get_has_selection():
+            return False
+        cursor_offset = self.buffer.get_iter_at_mark(self.buffer.get_insert()).get_offset()
+        start, end = self.buffer.get_bounds()
+        text = self.buffer.get_text(start, end, True)
+
+        for b in find_fenced_code_blocks(text):
+            if b.fence_start <= cursor_offset <= b.block_end:
+                if b.code_end > b.code_start:
+                    self._copy_code_block_span(b.code_start, b.code_end)
+                else:
+                    self.textview.get_clipboard().set("")
+                    self._show_reminder_toast(_("Code copied"))
+                return True
+
+        hdr = find_code_note_header(text)
+        if hdr is not None and cursor_offset >= hdr.body_start:
+            self._copy_code_block_span(hdr.body_start, len(text))
+            return True
+
+        return False
+
+    def _copy_code_block_span(self, cs: int, ce: int):
+        start_iter = self.buffer.get_iter_at_offset(cs)
+        end_iter = self.buffer.get_iter_at_offset(ce)
+        code_text = self.buffer.get_text(start_iter, end_iter, True)
+        self.textview.get_clipboard().set(code_text)
+        self._copied_code_span = (cs, ce)
+        if self._copy_reset_timeout_id:
+            GLib.source_remove(self._copy_reset_timeout_id)
+
+        def _reset_copied():
+            self._copy_reset_timeout_id = 0
+            self._copied_code_span = None
+            self.divider_layer.queue_draw()
+            return False
+
+        self._copy_reset_timeout_id = GLib.timeout_add(1200, _reset_copied)
+        self.divider_layer.queue_draw()
+        self._show_reminder_toast(_("Code copied"))
+
     def on_click_pressed(self, gesture, n_press, x, y):
+        hit = self._find_copy_rect_at(x, y)
+        if hit is not None:
+            gesture.set_state(Gtk.EventSequenceState.CLAIMED)
+            self._copy_code_block_span(hit[4], hit[5])
+            return
+
         state = gesture.get_current_event_state()
-        if state & Gdk.ModifierType.CONTROL_MASK:
+        if (state & Gdk.ModifierType.CONTROL_MASK) and config.get("detect_links", True):
             window_x = int(x)
             window_y = int(y)
             buffer_x, buffer_y = self.textview.window_to_buffer_coords(Gtk.TextWindowType.WIDGET, window_x, window_y)
-            _, iter = self.textview.get_iter_at_location(buffer_x, buffer_y)
-            
-            if iter.has_tag(self.highlighter.tag_link):
-                url = self.extract_url_at_iter(iter)
+            link_hit = self._hit_test_link(buffer_x, buffer_y)
+
+            if link_hit is not None:
+                _full_s, _full_e, vis_s, _vis_e, url, _kind = link_hit
+                if state & Gdk.ModifierType.SHIFT_MASK:
+                    click_iter = self.buffer.get_iter_at_offset(vis_s)
+                    if self.toggle_link_expanded_at_iter(click_iter):
+                        gesture.set_state(Gtk.EventSequenceState.CLAIMED)
+                    return
+
                 if url:
                     gesture.set_state(Gtk.EventSequenceState.CLAIMED)
                     from gi.repository import Gio
@@ -275,6 +574,14 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
                         print(f"Failed to open URL: {e}")
 
     def extract_url_at_iter(self, iter):
+        off = iter.get_offset()
+        bare_entry = self._find_bare_url_span_at_offset(off)
+        if bare_entry is not None:
+            return bare_entry[4]
+        md_entry = self._find_md_link_span_at_offset(off)
+        if md_entry is not None:
+            return md_entry[4]
+
         line_start = iter.copy()
         line_start.set_line_offset(0)
         line_end = line_start.copy()
@@ -284,14 +591,19 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
         line_offset = iter.get_line_offset()
         
         # Check Markdown links [text](url)
-        for m in re.finditer(r'\[(.*?)\]\((.*?)\)', line_text):
+        for m in re.finditer(r'\[([^\]\n]*)\]\(((?:[^()\s\n]|\([^()\s\n]*\))+)\)', line_text):
             if m.start(0) <= line_offset <= m.end(0):
                 return m.group(2)
                 
         # Check bare URLs
-        for m in re.finditer(r'(?<!\()https?://[^\s]+', line_text):
+        for m in re.finditer(r'https?://[^\s<>]+', line_text):
             if m.start(0) <= line_offset <= m.end(0):
-                return m.group(0)
+                url = m.group(0)
+                while url and url[-1] in ".,;:!?)":
+                    if url[-1] == ")" and url.count("(") >= url.count(")"):
+                        break
+                    url = url[:-1]
+                return url
                 
         return None
 
@@ -314,13 +626,24 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
             
         is_ctrl = bool(self.last_mouse_state & Gdk.ModifierType.CONTROL_MASK)
         should_be_pointer = False
-        
-        if is_ctrl:
+
+        copy_hit = self._find_copy_rect_at(self.last_mouse_x, self.last_mouse_y)
+        if copy_hit != self._hovering_copy_rect:
+            self._hovering_copy_rect = copy_hit
+            self.divider_layer.queue_draw()
+        if copy_hit is not None:
+            should_be_pointer = True
+
+        if (
+            not should_be_pointer
+            and is_ctrl
+            and config.get("detect_links", True)
+            and getattr(self.highlighter, "code_note_header", None) is None
+        ):
             buffer_x, buffer_y = self.textview.window_to_buffer_coords(
                 Gtk.TextWindowType.WIDGET, int(self.last_mouse_x), int(self.last_mouse_y)
             )
-            _, iter = self.textview.get_iter_at_location(buffer_x, buffer_y)
-            if iter.has_tag(self.highlighter.tag_link):
+            if self._hit_test_link(buffer_x, buffer_y) is not None:
                 should_be_pointer = True
                 
         if should_be_pointer and not self.is_pointer_cursor:
@@ -331,13 +654,16 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
             self.is_pointer_cursor = False
 
     def on_query_reminder_tooltip(self, _widget, x, y, keyboard_mode, tooltip):
+        if not keyboard_mode and self._find_copy_rect_at(x, y) is not None:
+            tooltip.set_text(_("Copy code"))
+            return True
+        if not getattr(self.highlighter, "reminder_overlays", None):
+            return False
         if keyboard_mode:
             cursor_iter = self.buffer.get_iter_at_mark(self.buffer.get_insert())
         else:
-            bx, by = self.textview.window_to_buffer_coords(Gtk.TextWindowType.WIDGET, int(x), int(y))
-            ok, cursor_iter = self.textview.get_iter_at_location(bx, by)
-            if not ok:
-                return False
+            _bx, by = self.textview.window_to_buffer_coords(Gtk.TextWindowType.WIDGET, int(x), int(y))
+            cursor_iter, _line_top = self.textview.get_line_at_y(by)
         line_text = self.get_line_text(cursor_iter.get_line())
         entry = self.get_active_reminder_for_line(line_text)
         if not isinstance(entry, dict) or not entry.get("due_at"):
@@ -496,16 +822,16 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
         return float(wx), float(wy)
 
     @staticmethod
-    def _draw_alarm_symbolic(area, cr, x, y, size, rgba):
+    def _draw_symbolic_icon(area, cr, icon_name, x, y, size, rgba):
         display = Gdk.Display.get_default()
         if display is None:
             return
         icon_theme = Gtk.IconTheme.get_for_display(display)
-        if icon_theme is None or not icon_theme.has_icon("alarm-symbolic"):
+        if icon_theme is None or not icon_theme.has_icon(icon_name):
             return
         scale = max(1, int(area.get_scale_factor() or 1))
         paintable = icon_theme.lookup_icon(
-            "alarm-symbolic",
+            icon_name,
             None,
             int(size),
             scale,
@@ -527,7 +853,130 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
     def draw_dividers(self, area, cr, width, height):
         if not hasattr(self, 'highlighter'):
             return
+        self._code_copy_rects = []
         visible = self.textview.get_visible_rect()
+
+        if hasattr(self.textview, "get_color"):
+            fg_rgba = self.textview.get_color()
+        else:
+            fg_rgba = Gdk.RGBA()
+            fg_rgba.parse("#888888")
+
+        pill_rgba, text_rgba = get_system_accent_colors()
+        is_dark = False
+        try:
+            is_dark = bool(Adw.StyleManager.get_default().get_dark())
+        except Exception:
+            pass
+        is_wysiwyg = self.is_wysiwyg_enabled() if hasattr(self, "is_wysiwyg_enabled") else False
+
+        # Draw GNOME Adwaita code cards, language pill, and Copy button in WYSIWYG mode only
+        if is_wysiwyg:
+            buf_len = self.buffer.get_char_count()
+            margin_left = float(self.textview.get_left_margin())
+            margin_right = float(self.textview.get_right_margin())
+            for block_info in getattr(self.highlighter, "code_block_overlays", []):
+                fence_start, fence_line_end, code_start, code_end, block_end, language, _closed, fence_hidden = block_info
+                fence_start = min(fence_start, buf_len)
+                code_start = min(code_start, buf_len)
+                code_end = min(code_end, buf_len)
+                block_end = min(block_end, buf_len)
+                top_iter = self.buffer.get_iter_at_offset(fence_start)
+                top_rect = self.textview.get_iter_location(top_iter)
+                _tx, top_y = self._buffer_point_to_overlay(area, top_rect.x, top_rect.y)
+
+                bot_off = max(code_start, code_end) if (fence_hidden and code_end >= code_start) else block_end
+                bot_iter = self.buffer.get_iter_at_offset(min(bot_off, buf_len))
+                bot_rect = self.textview.get_iter_location(bot_iter)
+                _bx, bot_y = self._buffer_point_to_overlay(area, bot_rect.x, bot_rect.y)
+                bot_bottom = bot_y + float(bot_rect.height)
+
+                if bot_bottom < -12 or top_y > height + 12:
+                    continue
+
+                card_x = margin_left
+                card_w = max(80.0, float(width) - margin_left - margin_right)
+                card_y = top_y - 3.0
+                card_h = max(28.0, bot_bottom - top_y + 8.0)
+
+                self._draw_rounded_rect(cr, card_x, card_y, card_w, card_h, 12.0)
+                if is_dark:
+                    cr.set_source_rgba(1.0, 1.0, 1.0, 0.045)
+                else:
+                    cr.set_source_rgba(0.0, 0.0, 0.0, 0.025)
+                cr.fill_preserve()
+                cr.set_line_width(1.0)
+                if is_dark:
+                    cr.set_source_rgba(1.0, 1.0, 1.0, 0.11)
+                else:
+                    cr.set_source_rgba(0.0, 0.0, 0.0, 0.11)
+                cr.stroke()
+
+                header_h = float(top_rect.height)
+
+                if fence_hidden and language:
+                    pretty_lang = format_language_label(language)
+                    layout = PangoCairo.create_layout(cr)
+                    lbl_desc = Pango.FontDescription.from_string("Sans 9")
+                    lbl_desc.set_weight(Pango.Weight.SEMIBOLD)
+                    layout.set_font_description(lbl_desc)
+                    layout.set_text(pretty_lang, -1)
+                    _ink, logical = layout.get_pixel_extents()
+                    badge_pad_x = 8.0
+                    badge_h = max(18.0, min(22.0, float(logical.height) + 4.0))
+                    badge_w = float(logical.width) + badge_pad_x * 2.0
+                    badge_x = card_x + 12.0
+                    badge_y = top_y + (header_h - badge_h) / 2.0
+
+                    self._draw_rounded_rect(cr, badge_x, badge_y, badge_w, badge_h, 6.0)
+                    cr.set_source_rgba(fg_rgba.red, fg_rgba.green, fg_rgba.blue, 0.06)
+                    cr.fill()
+
+                    cr.move_to(badge_x + badge_pad_x, badge_y + (badge_h - float(logical.height)) / 2.0)
+                    cr.set_source_rgba(fg_rgba.red, fg_rgba.green, fg_rgba.blue, 0.70)
+                    PangoCairo.show_layout(cr, layout)
+
+                if code_end > code_start:
+                    hit_w = 26.0
+                    hit_h = max(22.0, min(26.0, header_h + 2.0))
+                    hit_x = card_x + card_w - hit_w - 8.0
+                    hit_y = top_y + (header_h - hit_h) / 2.0
+                    is_copied = self._copied_code_span == (code_start, code_end)
+                    is_hovered = (
+                        self._hovering_copy_rect is not None
+                        and self._hovering_copy_rect[4] == code_start
+                        and self._hovering_copy_rect[5] == code_end
+                    )
+                    self._draw_rounded_rect(cr, hit_x, hit_y, hit_w, hit_h, 6.0)
+                    if is_copied:
+                        cr.set_source_rgba(pill_rgba.red, pill_rgba.green, pill_rgba.blue, 0.18)
+                        cr.fill_preserve()
+                        cr.set_line_width(1.0)
+                        cr.set_source_rgba(pill_rgba.red, pill_rgba.green, pill_rgba.blue, 0.35)
+                        cr.stroke()
+                    elif is_hovered:
+                        cr.set_source_rgba(fg_rgba.red, fg_rgba.green, fg_rgba.blue, 0.11)
+                        cr.fill()
+                    else:
+                        cr.set_source_rgba(fg_rgba.red, fg_rgba.green, fg_rgba.blue, 0.05)
+                        cr.fill()
+
+                    icon_size = 14
+                    icon_x = hit_x + (hit_w - icon_size) / 2.0
+                    icon_y = hit_y + (hit_h - icon_size) / 2.0
+                    icon_name = "object-select-symbolic" if is_copied else "edit-copy-symbolic"
+                    if is_copied:
+                        icon_rgba = text_rgba
+                    else:
+                        icon_rgba = Gdk.RGBA(
+                            red=fg_rgba.red,
+                            green=fg_rgba.green,
+                            blue=fg_rgba.blue,
+                            alpha=0.90 if is_hovered else 0.65,
+                        )
+                    self._draw_symbolic_icon(area, cr, icon_name, icon_x, icon_y, icon_size, icon_rgba)
+                    self._code_copy_rects.append((hit_x, hit_y, hit_w, hit_h, code_start, code_end))
+
         cr.set_source_rgba(0.5, 0.5, 0.5, 0.6)
         cr.set_line_width(1)
         for offset in getattr(self.highlighter, 'divider_offsets', []):
@@ -540,10 +989,6 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
                 cr.stroke()
 
         overlays = getattr(self.highlighter, "reminder_overlays", [])
-        if not overlays:
-            return
-
-        pill_rgba, text_rgba = get_system_accent_colors()
         for entry in overlays:
             kw_start_off, kw_end_off = entry[0], entry[1]
             has_icon_gap = entry[2] if len(entry) > 2 else False
@@ -575,7 +1020,58 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
                 if has_icon_gap:
                     icon_x = x2 + 4.0
                     icon_y = y1 + (line_h - icon_size) / 2.0
-                    self._draw_alarm_symbolic(area, cr, icon_x, icon_y, icon_size, text_rgba)
+                    self._draw_symbolic_icon(area, cr, "alarm-symbolic", icon_x, icon_y, icon_size, text_rgba)
+
+        link_overlays = getattr(self.highlighter, "shortened_link_overlays", [])
+        if link_overlays:
+            buf_len = self.buffer.get_char_count()
+            base_desc = self.textview.get_pango_context().get_font_description()
+            badge_desc = Pango.FontDescription.from_string("Sans 8")
+            badge_desc.set_weight(Pango.Weight.SEMIBOLD)
+            for tail_off, is_truncated, dup_num in link_overlays:
+                if tail_off < 0 or tail_off + 1 > buf_len:
+                    continue
+                tail_it = self.buffer.get_iter_at_offset(tail_off)
+                next_it = self.buffer.get_iter_at_offset(tail_off + 1)
+                tail_rect = self.textview.get_iter_location(tail_it)
+                lx, ly = self._buffer_point_to_overlay(area, tail_rect.x, tail_rect.y)
+                line_h = float(tail_rect.height)
+                if ly + line_h < -10 or ly > height + 10:
+                    continue
+
+                ch_text = self.buffer.get_text(tail_it, next_it, False)
+                ch_layout = PangoCairo.create_layout(cr)
+                if base_desc:
+                    ch_layout.set_font_description(base_desc)
+                ch_layout.set_text(ch_text, -1)
+                _ink, ch_logical = ch_layout.get_pixel_extents()
+                draw_x = lx + float(ch_logical.width)
+
+                if is_truncated:
+                    el_layout = PangoCairo.create_layout(cr)
+                    if base_desc:
+                        el_layout.set_font_description(base_desc)
+                    el_layout.set_text("…", -1)
+                    _ink, el_log = el_layout.get_pixel_extents()
+                    cr.move_to(draw_x, ly + (line_h - float(el_log.height)) / 2.0)
+                    cr.set_source_rgba(0.506, 0.631, 0.757, 1.0)
+                    PangoCairo.show_layout(cr, el_layout)
+                    draw_x += float(el_log.width) + 3.0
+
+                if dup_num >= 2:
+                    badge_layout = PangoCairo.create_layout(cr)
+                    badge_layout.set_font_description(badge_desc)
+                    badge_layout.set_text(f"[{dup_num}]", -1)
+                    _ink, b_log = badge_layout.get_pixel_extents()
+                    bh = max(14.0, min(line_h - 4.0, float(b_log.height) + 4.0))
+                    bw = float(b_log.width) + 6.0
+                    by = ly + (line_h - bh) / 2.0
+                    self._draw_rounded_rect(cr, draw_x, by, bw, bh, 4.0)
+                    cr.set_source_rgba(fg_rgba.red, fg_rgba.green, fg_rgba.blue, 0.08)
+                    cr.fill()
+                    cr.move_to(draw_x + 3.0, by + (bh - float(b_log.height)) / 2.0)
+                    cr.set_source_rgba(fg_rgba.red, fg_rgba.green, fg_rgba.blue, 0.70)
+                    PangoCairo.show_layout(cr, badge_layout)
 
     def is_wysiwyg_enabled(self):
         scope = config.get("wysiwyg_scope", "global")
@@ -796,6 +1292,8 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
             elif keyval == Gdk.KEY_u or keyval == Gdk.KEY_U:
                 self.wrap_text("_", "_", "underline")
                 return True
+            elif (keyval == Gdk.KEY_k or keyval == Gdk.KEY_K) and not (state & Gdk.ModifierType.SHIFT_MASK):
+                return self.insert_markdown_link()
                 
         if keyval == Gdk.KEY_bracketright:
             insert_mark = self.buffer.get_insert()
@@ -850,9 +1348,12 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
                         
                 if self.handle_expansion("\n"):
                     return True
-                if self.handle_reminder_return():
+                in_code = self._cursor_in_code_block()
+                if not in_code and self.handle_reminder_return():
                     return True
-                if self.handle_paste_return():
+                if self.handle_code_block_return():
+                    return True
+                if not in_code and self.handle_paste_return():
                     return True
                 return self.handle_return()
             
@@ -882,6 +1383,60 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
             if self.handle_expansion(" "):
                 return True
             
+        return False
+
+    def handle_code_block_return(self) -> bool:
+        """Auto-close new fenced blocks on Enter and preserve indentation inside code blocks."""
+        insert_mark = self.buffer.get_insert()
+        cursor_iter = self.buffer.get_iter_at_mark(insert_mark)
+        cursor_offset = cursor_iter.get_offset()
+        line_start = cursor_iter.copy()
+        line_start.set_line_offset(0)
+        line_before_cursor = self.buffer.get_text(line_start, cursor_iter, False)
+        line_end = cursor_iter.copy()
+        if not line_end.ends_line():
+            line_end.forward_to_line_end()
+        full_line = self.buffer.get_text(line_start, line_end, False)
+
+        # Ensure blocks and code note headers are fresh even before idle highlighter runs.
+        start, end = self.buffer.get_bounds()
+        text = self.buffer.get_text(start, end, True)
+        hdr = find_code_note_header(text)
+        if hdr is not None and cursor_offset >= hdr.body_start:
+            m_ind = re.match(r"^([ \t]*)", line_before_cursor)
+            indent = m_ind.group(1) if m_ind else ""
+            trimmed = line_before_cursor.rstrip()
+            if trimmed.endswith(":") or trimmed.endswith("{"):
+                indent += "    "
+            self.buffer.insert_at_cursor(f"\n{indent}")
+            self.textview.scroll_to_mark(self.buffer.get_insert(), 0.05, False, 0.0, 0.0)
+            return True
+
+        blocks = find_fenced_code_blocks(text)
+
+        for b in blocks:
+            if b.fence_start <= cursor_offset <= b.fence_line_end and not b.closed and cursor_offset == b.fence_line_end:
+                m = re.match(r"^([ \t]*)(`{3,}|~{3,})", full_line)
+                if m:
+                    indent, fence = m.group(1), m.group(2)
+                    self.buffer.begin_user_action()
+                    try:
+                        self.buffer.insert_at_cursor(f"\n{indent}\n{indent}{fence}")
+                        mid = self.buffer.get_iter_at_offset(cursor_offset + 1 + len(indent))
+                        self.buffer.place_cursor(mid)
+                    finally:
+                        self.buffer.end_user_action()
+                    self.textview.scroll_to_mark(self.buffer.get_insert(), 0.05, False, 0.0, 0.0)
+                    return True
+            if b.code_start <= cursor_offset <= b.close_line_start:
+                m_ind = re.match(r"^([ \t]*)", line_before_cursor)
+                indent = m_ind.group(1) if m_ind else ""
+                trimmed = line_before_cursor.rstrip()
+                if trimmed.endswith(":") or trimmed.endswith("{"):
+                    indent += "    "
+                self.buffer.insert_at_cursor(f"\n{indent}")
+                self.textview.scroll_to_mark(self.buffer.get_insert(), 0.05, False, 0.0, 0.0)
+                return True
         return False
 
     def apply_autocomplete(self, match_str, insert_char):
@@ -917,6 +1472,37 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
                 self.buffer.insert_at_cursor(insert_char)
                 self.autocomplete_box.set_visible(False)
             self.textview.scroll_to_mark(self.buffer.get_insert(), 0.05, False, 0.0, 0.0)
+
+    def insert_markdown_link(self) -> bool:
+        """Insert a Markdown ``[](url)`` template smartly around the selection or cursor."""
+        if self._cursor_in_code_block():
+            return False
+
+        bounds = self.buffer.get_selection_bounds()
+        self.buffer.begin_user_action()
+        try:
+            if not bounds:
+                pos = self.buffer.get_iter_at_mark(self.buffer.get_insert()).get_offset()
+                self.buffer.insert_at_cursor("[]()")
+                self.buffer.place_cursor(self.buffer.get_iter_at_offset(pos + 1))
+                return True
+
+            start, end = bounds
+            selected = self.buffer.get_text(start, end, False)
+            start_off = start.get_offset()
+            self.buffer.delete(start, end)
+            ins = self.buffer.get_iter_at_offset(start_off)
+
+            if re.match(r'^https?://[^\s<>]+$', selected.strip()):
+                url = selected.strip()
+                self.buffer.insert(ins, f"[]({url})")
+                self.buffer.place_cursor(self.buffer.get_iter_at_offset(start_off + 1))
+            else:
+                self.buffer.insert(ins, f"[{selected}]()")
+                self.buffer.place_cursor(self.buffer.get_iter_at_offset(start_off + len(selected) + 3))
+        finally:
+            self.buffer.end_user_action()
+        return True
 
     def wrap_text(self, prefix, suffix, default_text):
         bounds = self.buffer.get_selection_bounds()

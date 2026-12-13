@@ -30,6 +30,7 @@ whisp_sources = [
   'whisp/stats.py',
   'whisp/reminders.py',
   'whisp/code_highlighter.py',
+  'whisp/attachments.py',
 ]
 
 whisp_dialogs_sources = [

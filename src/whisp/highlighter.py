@@ -1,5 +1,6 @@
 import re
 from gi.repository import Adw, Gdk, GLib, Pango
+from whisp.attachments import file_uri_exists, is_file_uri
 from whisp.code_highlighter import (
     find_code_note_header,
     find_fenced_code_blocks,
@@ -53,6 +54,7 @@ class MarkdownHighlighter:
         self.md_link_spans = []
         self.shortened_link_overlays = []
         self.code_note_header = None
+        self._file_exists_cache = {}
         self.create_tags()
         self.buffer.connect("changed", self.on_changed)
         self.buffer.connect("notify::cursor-position", self.on_cursor_moved)
@@ -108,6 +110,8 @@ class MarkdownHighlighter:
         self.tag_link_tail = self.buffer.create_tag("link_tail", foreground="#81a1c1")
         self.tag_link_gap_ellipsis = self.buffer.create_tag("link_gap_ellipsis", letter_spacing=12 * Pango.SCALE)
         self.tag_link_gap_dup = self.buffer.create_tag("link_gap_dup", letter_spacing=36 * Pango.SCALE)
+        self.tag_file = self.buffer.create_tag("file", weight=Pango.Weight.BOLD)
+        self.tag_file_missing = self.buffer.create_tag("file_missing", weight=Pango.Weight.BOLD)
 
         # Bullet points
         self.tag_bullet = self.buffer.create_tag("bullet", indent=-15, left_margin=30)
@@ -125,7 +129,7 @@ class MarkdownHighlighter:
         self.update_accent_colors()
 
     def update_accent_colors(self):
-        _, text_rgba = get_system_accent_colors()
+        pill_rgba, text_rgba = get_system_accent_colors()
         self.tag_reminder_keyword.set_property("foreground-rgba", text_rgba)
         self.tag_reminder_time.set_property("foreground-rgba", text_rgba)
         is_dark = False
@@ -133,11 +137,40 @@ class MarkdownHighlighter:
             is_dark = bool(Adw.StyleManager.get_default().get_dark())
         except Exception:
             pass
+
+        chip_bg = pill_rgba.copy()
+        chip_bg.alpha = 0.16
+        self.tag_file.set_property("background-rgba", chip_bg)
+        self.tag_file.set_property("foreground-rgba", text_rgba)
+
+        if hasattr(Adw, "AccentColor"):
+            err_fg = Adw.AccentColor.RED.to_standalone_rgba(is_dark)
+            err_bg = Adw.AccentColor.RED.to_rgba().copy()
+        else:
+            err_fg = Gdk.RGBA()
+            err_fg.parse("#ff938c" if is_dark else "#c01c28")
+            err_bg = Gdk.RGBA()
+            err_bg.parse("#e01b24")
+        err_bg.alpha = 0.16
+        self.tag_file_missing.set_property("background-rgba", err_bg)
+        self.tag_file_missing.set_property("foreground-rgba", err_fg)
+
         code_theme = config.get("code_theme", "adwaita")
         for cat, color_hex in get_code_token_colors(is_dark, theme=code_theme).items():
             tag = self.tag_code_token_tags.get(cat)
             if tag is not None:
                 tag.set_property("foreground", color_hex)
+
+    def _file_exists(self, url):
+        if url not in self._file_exists_cache:
+            self._file_exists_cache[url] = file_uri_exists(url)
+        return self._file_exists_cache[url]
+
+    def refresh_file_links(self):
+        """Re-check cached attachment paths and re-highlight if the note has any."""
+        if self._file_exists_cache:
+            self._file_exists_cache.clear()
+            self.highlight()
 
     def set_search_term(
         self,
@@ -445,23 +478,42 @@ class MarkdownHighlighter:
             if self.editor is not None else None
         )
         md_link_ranges: list[tuple[int, int]] = []
-        for m in re.finditer(r'\[([^\]\n]*)\]\(((?:[^()\s\n]|\([^()\s\n]*\))+)\)', text):
+        seen_files = set()
+        for m in re.finditer(r'\[([^\[\]\n]*)\]\(((?:[^()\s\n]|\([^()\s\n]*\))+)\)', text):
             if _in_fenced_block(m.start(), m.end()) or _in_inline_code(m.start(), m.end()):
                 continue
             md_link_ranges.append(m.span())
-            if not detect_links:
-                continue
-
             label_text = m.group(1)
             url_text = m.group(2)
+            is_file = is_file_uri(url_text)
+            if not is_file and not detect_links:
+                continue
+
             if label_text:
                 vis_s, vis_e = m.start(1), m.end(1)
             else:
                 # Empty label `[](url)` highlights the embedded URL itself so it stays visible.
                 vis_s, vis_e = m.start(2), m.end(2)
 
+            if is_file:
+                seen_files.add(url_text)
+                # Keep literal underscores or asterisks inside filenames intact
+                match_start = self.buffer.get_iter_at_offset(m.start(0))
+                match_end = self.buffer.get_iter_at_offset(m.end(0))
+                for tag in (
+                    self.tag_bold,
+                    self.tag_italic,
+                    self.tag_underline,
+                    self.tag_strikethrough,
+                    self.tag_invisible,
+                ):
+                    self.buffer.remove_tag(tag, match_start, match_end)
+                link_tag = self.tag_file if self._file_exists(url_text) else self.tag_file_missing
+            else:
+                link_tag = self.tag_link
+
             self.buffer.apply_tag(
-                self.tag_link,
+                link_tag,
                 self.buffer.get_iter_at_offset(vis_s),
                 self.buffer.get_iter_at_offset(vis_e),
             )
@@ -481,6 +533,10 @@ class MarkdownHighlighter:
                         self.buffer.get_iter_at_offset(vis_e),
                         self.buffer.get_iter_at_offset(m.end(0)),
                     )
+
+        if self._file_exists_cache:
+            for stale in set(self._file_exists_cache) - seen_files:
+                del self._file_exists_cache[stale]
 
         # Apply link formatting & non-destructive visual shortening for bare URLs
         if detect_links:

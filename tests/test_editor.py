@@ -751,6 +751,44 @@ class TestEditor(unittest.TestCase):
         finally:
             config.set("detect_links", old_detect)
 
+    def test_insert_markdown_link_shortcut(self):
+        editor = NoteEditor()
+
+        # No selection: inserts []() with cursor placed inside []
+        editor.buffer.set_text("hello ")
+        editor.buffer.place_cursor(editor.buffer.get_end_iter())
+        self.assertTrue(editor.insert_markdown_link())
+        self.assertEqual(editor.buffer.get_text(*editor.buffer.get_bounds(), False), "hello []()")
+        self.assertEqual(editor.buffer.get_iter_at_mark(editor.buffer.get_insert()).get_offset(), 7)
+
+        # Text selected: wraps as [text]() with cursor placed inside ()
+        editor.buffer.set_text("Check Whisp Docs here")
+        editor.buffer.select_range(
+            editor.buffer.get_iter_at_offset(6),
+            editor.buffer.get_iter_at_offset(16),
+        )
+        self.assertTrue(editor.insert_markdown_link())
+        self.assertEqual(
+            editor.buffer.get_text(*editor.buffer.get_bounds(), False),
+            "Check [Whisp Docs]() here",
+        )
+        self.assertEqual(editor.buffer.get_iter_at_mark(editor.buffer.get_insert()).get_offset(), 19)
+
+        # URL selected: wraps as [](url) with cursor placed inside []
+        editor.buffer.set_text("https://example.com")
+        editor.buffer.select_range(editor.buffer.get_start_iter(), editor.buffer.get_end_iter())
+        self.assertTrue(editor.insert_markdown_link())
+        self.assertEqual(
+            editor.buffer.get_text(*editor.buffer.get_bounds(), False),
+            "[](https://example.com)",
+        )
+        self.assertEqual(editor.buffer.get_iter_at_mark(editor.buffer.get_insert()).get_offset(), 1)
+
+        # Disabled inside fenced code blocks
+        editor.buffer.set_text("```python\nx = 1\n```")
+        editor.buffer.place_cursor(editor.buffer.get_iter_at_offset(12))
+        self.assertFalse(editor.insert_markdown_link())
+
 
 if __name__ == "__main__":
     unittest.main()

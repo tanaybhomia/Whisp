@@ -1292,6 +1292,8 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
             elif keyval == Gdk.KEY_u or keyval == Gdk.KEY_U:
                 self.wrap_text("_", "_", "underline")
                 return True
+            elif (keyval == Gdk.KEY_k or keyval == Gdk.KEY_K) and not (state & Gdk.ModifierType.SHIFT_MASK):
+                return self.insert_markdown_link()
                 
         if keyval == Gdk.KEY_bracketright:
             insert_mark = self.buffer.get_insert()
@@ -1470,6 +1472,37 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
                 self.buffer.insert_at_cursor(insert_char)
                 self.autocomplete_box.set_visible(False)
             self.textview.scroll_to_mark(self.buffer.get_insert(), 0.05, False, 0.0, 0.0)
+
+    def insert_markdown_link(self) -> bool:
+        """Insert a Markdown ``[](url)`` template smartly around the selection or cursor."""
+        if self._cursor_in_code_block():
+            return False
+
+        bounds = self.buffer.get_selection_bounds()
+        self.buffer.begin_user_action()
+        try:
+            if not bounds:
+                pos = self.buffer.get_iter_at_mark(self.buffer.get_insert()).get_offset()
+                self.buffer.insert_at_cursor("[]()")
+                self.buffer.place_cursor(self.buffer.get_iter_at_offset(pos + 1))
+                return True
+
+            start, end = bounds
+            selected = self.buffer.get_text(start, end, False)
+            start_off = start.get_offset()
+            self.buffer.delete(start, end)
+            ins = self.buffer.get_iter_at_offset(start_off)
+
+            if re.match(r'^https?://[^\s<>]+$', selected.strip()):
+                url = selected.strip()
+                self.buffer.insert(ins, f"[]({url})")
+                self.buffer.place_cursor(self.buffer.get_iter_at_offset(start_off + 1))
+            else:
+                self.buffer.insert(ins, f"[{selected}]()")
+                self.buffer.place_cursor(self.buffer.get_iter_at_offset(start_off + len(selected) + 3))
+        finally:
+            self.buffer.end_user_action()
+        return True
 
     def wrap_text(self, prefix, suffix, default_text):
         bounds = self.buffer.get_selection_bounds()

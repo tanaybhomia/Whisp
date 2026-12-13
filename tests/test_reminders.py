@@ -12,7 +12,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, GLib, Gtk
+from gi.repository import Adw, Gio, GLib
 
 from whisp.config import config
 from whisp.dialogs import (
@@ -169,7 +169,7 @@ class TestReminderManager(unittest.TestCase):
 class TestEditorReminders(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        Gtk.init()
+        Adw.init()
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -300,7 +300,7 @@ class TestEditorReminders(unittest.TestCase):
 class TestReminderBackgroundDialog(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        Gtk.init()
+        Adw.init()
 
     def setUp(self):
         self._orig_bg = config.get("run_in_background", False)
@@ -421,7 +421,7 @@ class TestReminderBackgroundDialog(unittest.TestCase):
 class TestReminderEndToEndLoop(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        Gtk.init()
+        Adw.init()
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

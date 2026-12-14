@@ -7,8 +7,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: whisp main\n"
 "Report-Msgid-Bugs-To: https://github.com/tanaybhomia/Whisp/issues\n"
-"POT-Creation-Date: 2026-11-29 13:12+0000\n"
-"PO-Revision-Date: 2026-11-29 18:11+0100\n"
+"POT-Creation-Date: 2026-12-14 10:53+0000\n"
+"PO-Revision-Date: 2026-12-14 12:31+0100\n"
 "Last-Translator: Anders Jonsson <anders.jonsson@norsjovallen.se>\n"
 "Language-Team: Swedish <tp-sv@listor.tp-sv.se>\n"
 "Language: sv\n"
@@ -62,121 +62,168 @@ msgstr "Översätt"
 msgid "Donate"
 msgstr "Donera"
 
-#: src/whisp/dialogs/export.py:19 src/whisp/dialogs/preferences.py:334
-#: src/whisp/window.py:285
+#: src/whisp/dialogs/export.py:147 src/whisp/dialogs/preferences.py:420
+#: src/whisp/window.py:276
 msgid "Export Note"
 msgstr "Exportera anteckning"
 
-#: src/whisp/dialogs/export.py:38
+#: src/whisp/dialogs/export.py:157
 msgid "Markdown File"
 msgstr "Markdown-fil"
 
-#: src/whisp/dialogs/export.py:57
+#: src/whisp/dialogs/export.py:175
 msgid "Note exported successfully"
 msgstr "Anteckningen exporterades"
 
+#: src/whisp/dialogs/export.py:194
+msgid "No notes to export"
+msgstr "Inga anteckningar att exportera"
+
+#: src/whisp/dialogs/export.py:198 src/whisp/dialogs/preferences.py:494
+msgid "Export All Notes"
+msgstr "Exportera alla anteckningar"
+
+#: src/whisp/dialogs/export.py:203
+msgid "ZIP Archive"
+msgstr "ZIP-arkiv"
+
+#: src/whisp/dialogs/export.py:222
+#, python-brace-format
+msgid "Exported {count} note"
+msgid_plural "Exported {count} notes"
+msgstr[0] "Exporterade {count} anteckning"
+msgstr[1] "Exporterade {count} anteckningar"
+
+#: src/whisp/dialogs/export.py:230 src/whisp/dialogs/export.py:233
+msgid "Failed to export notes"
+msgstr "Misslyckades med att exportera anteckningar"
+
+#: src/whisp/dialogs/preferences.py:24
+msgid "Blank"
+msgstr "Tomt"
+
+#: src/whisp/dialogs/preferences.py:25
+msgid "Dotted"
+msgstr "Prickigt"
+
+#: src/whisp/dialogs/preferences.py:26
+msgid "Grid"
+msgstr "Rutnät"
+
+#: src/whisp/dialogs/preferences.py:27
+msgid "Large Grid"
+msgstr "Stort rutnät"
+
 #. --- Appearance Page ---
-#: src/whisp/dialogs/preferences.py:52
+#: src/whisp/dialogs/preferences.py:66
 msgid "Appearance"
 msgstr "Utseende"
 
 #. Appearance Group
-#: src/whisp/dialogs/preferences.py:55
+#: src/whisp/dialogs/preferences.py:69
 msgid "Text"
 msgstr "Text"
 
-#: src/whisp/dialogs/preferences.py:56
+#: src/whisp/dialogs/preferences.py:70
 msgid "Editor Font"
 msgstr "Redigerartypsnitt"
 
-#: src/whisp/dialogs/preferences.py:74
+#: src/whisp/dialogs/preferences.py:88
 msgid "System Default"
 msgstr "Systemstandard"
 
-#. Theme Snippets Group
-#: src/whisp/dialogs/preferences.py:94
-msgid "Paper Theme"
-msgstr "Papperstema"
+#. Theme Snippets Group (Live Preview Card + Compact 1-Row Selector)
+#: src/whisp/dialogs/preferences.py:109
+msgid "Preview"
+msgstr "Förhandsgranskning"
 
 #. Line Spacing
-#: src/whisp/dialogs/preferences.py:124
+#: src/whisp/dialogs/preferences.py:163
 msgid "Line Spacing"
 msgstr "Radavstånd"
 
 #. --- Behavior Page ---
-#: src/whisp/dialogs/preferences.py:144
+#: src/whisp/dialogs/preferences.py:183
 msgid "Behavior"
 msgstr "Beteende"
 
 #. Behavior Group
-#: src/whisp/dialogs/preferences.py:147
+#: src/whisp/dialogs/preferences.py:186
 msgid "Workflow"
 msgstr "Arbetsflöde"
 
 # What you see is what you get.
-#: src/whisp/dialogs/preferences.py:150
+#: src/whisp/dialogs/preferences.py:189
 msgid "WYSIWYG Scope"
-msgstr "WYSIWYG-räckvidd"
+msgstr "WYSIWYG-omfattning"
 
-#: src/whisp/dialogs/preferences.py:151
+#: src/whisp/dialogs/preferences.py:190
 msgid "Apply Live Formatting globally to all notes, or remember it per note."
 msgstr ""
 "Tillämpa direkt formatering globalt på alla anteckningar, eller kom ihåg det "
 "per anteckning."
 
-#: src/whisp/dialogs/preferences.py:153
+#: src/whisp/dialogs/preferences.py:192
 msgid "Global"
 msgstr "Globalt"
 
-#: src/whisp/dialogs/preferences.py:153
+#: src/whisp/dialogs/preferences.py:192
 msgid "Per Note"
 msgstr "Per anteckning"
 
-#: src/whisp/dialogs/preferences.py:165
+#: src/whisp/dialogs/preferences.py:205
+msgid "Default Code Language"
+msgstr "Standardspråk för kod"
+
+#: src/whisp/dialogs/preferences.py:206
+msgid "Applied when a code block or code note has no language"
+msgstr "Tillämpas när ett kodblock eller en kodanteckning inte har något språk"
+
+#: src/whisp/dialogs/preferences.py:219
 msgid "Startup Behavior"
 msgstr "Uppstartsbeteende"
 
-#: src/whisp/dialogs/preferences.py:166
+#: src/whisp/dialogs/preferences.py:220
 msgid "Restore last active note"
 msgstr "Återställ senast aktiva anteckning"
 
-#: src/whisp/dialogs/preferences.py:166
+#: src/whisp/dialogs/preferences.py:220
 msgid "Start with empty note"
 msgstr "Starta med en tom anteckning"
 
-#: src/whisp/dialogs/preferences.py:179
+#: src/whisp/dialogs/preferences.py:233
 msgid "Auto-Archive Inactive Notes"
 msgstr "Arkivera inaktiva anteckningar automatiskt"
 
-#: src/whisp/dialogs/preferences.py:180
+#: src/whisp/dialogs/preferences.py:234
 msgid ""
 "Notes are not deleted. They are simply hidden from the app to reduce "
-"clutter, but remain fully searchable via Ctrl+F."
+"clutter, but remain fully searchable via Ctrl+O."
 msgstr ""
 "Anteckningar tas inte bort. De döljs helt enkelt från programmet för att "
-"reducera brus, men förblir fullt sökbara genom Ctrl+F."
+"minska brus, men förblir fullt sökbara genom Ctrl+O."
 
-#: src/whisp/dialogs/preferences.py:182
+#: src/whisp/dialogs/preferences.py:236
 msgid "Never"
 msgstr "Aldrig"
 
-#: src/whisp/dialogs/preferences.py:182
+#: src/whisp/dialogs/preferences.py:236
 msgid "1 Week"
 msgstr "1 vecka"
 
-#: src/whisp/dialogs/preferences.py:182
+#: src/whisp/dialogs/preferences.py:236
 msgid "1 Month"
 msgstr "1 månad"
 
-#: src/whisp/dialogs/preferences.py:182
+#: src/whisp/dialogs/preferences.py:236
 msgid "1 Year"
 msgstr "1 år"
 
-#: src/whisp/dialogs/preferences.py:201
+#: src/whisp/dialogs/preferences.py:255
 msgid "Max Carousel Size"
 msgstr "Maximal karusellstorlek"
 
-#: src/whisp/dialogs/preferences.py:202
+#: src/whisp/dialogs/preferences.py:256
 msgid ""
 "Limit the number of notes loaded into the swipable carousel. Older notes "
 "remain fully searchable."
@@ -184,213 +231,300 @@ msgstr ""
 "Begränsa antalet anteckningar som kan läsas in i den svepbara karusellen. "
 "Äldre anteckningar förblir fullt sökbara."
 
-#: src/whisp/dialogs/preferences.py:204
+#: src/whisp/dialogs/preferences.py:258
 msgid "10 Notes"
 msgstr "10 anteckningar"
 
-#: src/whisp/dialogs/preferences.py:204
+#: src/whisp/dialogs/preferences.py:258
 msgid "25 Notes"
 msgstr "25 anteckningar"
 
-#: src/whisp/dialogs/preferences.py:204
+#: src/whisp/dialogs/preferences.py:258
 msgid "50 Notes"
 msgstr "50 anteckningar"
 
-#: src/whisp/dialogs/preferences.py:204
+#: src/whisp/dialogs/preferences.py:258
 msgid "Unlimited"
 msgstr "Obegränsat"
 
-#: src/whisp/dialogs/preferences.py:223
+#: src/whisp/dialogs/preferences.py:277
 msgid "Confirm Before Deleting"
 msgstr "Bekräfta före borttagning"
 
-#: src/whisp/dialogs/preferences.py:224
+#: src/whisp/dialogs/preferences.py:278
 msgid "Ask for confirmation when deleting a note"
 msgstr "Fråga om bekräftelse vid borttagning av en anteckning"
 
-#: src/whisp/dialogs/preferences.py:235
+#: src/whisp/dialogs/preferences.py:289
 msgid "Show Command Confirmations"
 msgstr "Visa bekräftelser för kommandon"
 
-#: src/whisp/dialogs/preferences.py:236
+#: src/whisp/dialogs/preferences.py:290
 msgid ""
 "Display a small confirmation message when you use a text manipulation command"
 msgstr ""
 "Visa ett litet bekräftelsemeddelande då du använder ett "
 "textmanipuleringskommando"
 
-#: src/whisp/dialogs/preferences.py:251
+#: src/whisp/dialogs/preferences.py:305
 msgid "Enable Slate Mode on Startup"
 msgstr "Aktivera distraktionsfritt läge vid uppstart"
 
-#: src/whisp/dialogs/preferences.py:252
+#: src/whisp/dialogs/preferences.py:306
 msgid "Always launch Whisp directly into Slate Mode"
 msgstr "Starta alltid Whisp direkt i distraktionsfritt läge"
 
+#. --- Links Group ---
+#: src/whisp/dialogs/preferences.py:323
+msgid "Links"
+msgstr "Länkar"
+
+#: src/whisp/dialogs/preferences.py:326
+msgid "Shorten Long Links Automatically"
+msgstr "Förkorta automatiskt långa länkar"
+
+#: src/whisp/dialogs/preferences.py:327
+msgid "Visually trim long URLs while preserving the full link underneath"
+msgstr "Trimma visuellt långa URL:er men bevara den fullständiga länken under"
+
+#: src/whisp/dialogs/preferences.py:338
+msgid "Detect and Highlight Links"
+msgstr "Upptäck och färgmarkera länkar"
+
+#: src/whisp/dialogs/preferences.py:339
+msgid "Highlight web links and allow opening them with Ctrl+Click"
+msgstr "Färgmarkera webblänkar och tillåt öppning av dem med Ctrl+klick"
+
 #. --- Running Group ---
-#: src/whisp/dialogs/preferences.py:269
+#: src/whisp/dialogs/preferences.py:353
 msgid "Running"
 msgstr "Kör"
 
-#: src/whisp/dialogs/preferences.py:272
+#: src/whisp/dialogs/preferences.py:356 src/whisp/dialogs/preferences.py:882
 msgid "Keep Running in Background"
 msgstr "Fortsätt att köra i bakgrunden"
 
-#: src/whisp/dialogs/preferences.py:273
+#: src/whisp/dialogs/preferences.py:357
 msgid "Hides the application when closed instead of terminating"
 msgstr "Döljer programmet vid stängning i stället för att avsluta"
 
-#: src/whisp/dialogs/preferences.py:284
+#: src/whisp/dialogs/preferences.py:368 src/whisp/dialogs/preferences.py:893
 msgid "Run on Startup"
 msgstr "Kör vid uppstart"
 
-#: src/whisp/dialogs/preferences.py:285
+#: src/whisp/dialogs/preferences.py:369
 msgid "Automatically launch the application when you log in"
 msgstr "Starta programmet automatiskt då du loggar in"
 
-#: src/whisp/dialogs/preferences.py:296
+#: src/whisp/dialogs/preferences.py:380
 msgid "Start Hidden"
 msgstr "Starta dolt"
 
-#: src/whisp/dialogs/preferences.py:297
+#: src/whisp/dialogs/preferences.py:381
 msgid "Launch in the background without opening a window"
 msgstr "Starta i bakgrunden utan att öppna ett fönster"
 
 #. --- Shortcuts Page ---
-#: src/whisp/dialogs/preferences.py:312
+#: src/whisp/dialogs/preferences.py:396
 msgid "Shortcuts"
 msgstr "Kortkommandon"
 
-#: src/whisp/dialogs/preferences.py:319
+#: src/whisp/dialogs/preferences.py:403
 msgid "Application"
 msgstr "Program"
 
-#: src/whisp/dialogs/preferences.py:320
+#: src/whisp/dialogs/preferences.py:404 src/whisp/overview.py:92
 msgid "New Note"
 msgstr "Ny anteckning"
 
-#: src/whisp/dialogs/preferences.py:321
-msgid "Search Notes"
-msgstr "Sök anteckningar"
+#: src/whisp/dialogs/preferences.py:405 src/whisp/dialogs/whats_new.py:86
+msgid "Notes Overview"
+msgstr "Anteckningsöversikt"
 
-#: src/whisp/dialogs/preferences.py:322 src/whisp/window.py:290
+#: src/whisp/dialogs/preferences.py:406
+msgid "Find in Current Note"
+msgstr "Sök i aktuell anteckning"
+
+#: src/whisp/dialogs/preferences.py:407
+msgid "Find and Replace"
+msgstr "Sök och ersätt"
+
+#: src/whisp/dialogs/preferences.py:408 src/whisp/window.py:281
 msgid "Preferences"
 msgstr "Inställningar"
 
-#: src/whisp/dialogs/preferences.py:323
+#: src/whisp/dialogs/preferences.py:409
 msgid "Show Shortcuts"
 msgstr "Visa kortkommandon"
 
-#: src/whisp/dialogs/preferences.py:324
+#: src/whisp/dialogs/preferences.py:410
 msgid "Toggle Slate Mode"
 msgstr "Växla distraktionsfritt läge"
 
-#: src/whisp/dialogs/preferences.py:325
+#: src/whisp/dialogs/preferences.py:411
 msgid "Quit Application"
 msgstr "Avsluta program"
 
-#: src/whisp/dialogs/preferences.py:327
+#: src/whisp/dialogs/preferences.py:413
 msgid "Note Management"
 msgstr "Anteckningshantering"
 
-#: src/whisp/dialogs/preferences.py:328
+#: src/whisp/dialogs/preferences.py:414
 msgid "Toggle Checkbox"
 msgstr "Växla kryssruta"
 
-#: src/whisp/dialogs/preferences.py:329
+#: src/whisp/dialogs/preferences.py:415 src/whisp/window.py:237
 msgid "Delete Note"
 msgstr "Ta bort anteckning"
 
-#: src/whisp/dialogs/preferences.py:330
+#: src/whisp/dialogs/preferences.py:416
 msgid "Undo Delete"
 msgstr "Ångra borttagning"
 
-#: src/whisp/dialogs/preferences.py:331
+#: src/whisp/dialogs/preferences.py:417 src/whisp/window.py:251
 msgid "Pin Note"
 msgstr "Fäst anteckning"
 
-#: src/whisp/dialogs/preferences.py:332
+#: src/whisp/dialogs/preferences.py:418
 msgid "Move Note to Front"
 msgstr "Flytta anteckning längst fram"
 
-#: src/whisp/dialogs/preferences.py:333
+#: src/whisp/dialogs/preferences.py:419
 msgid "Copy Note"
 msgstr "Kopiera anteckning"
 
-#: src/whisp/dialogs/preferences.py:335
+#: src/whisp/dialogs/preferences.py:421
 msgid "Toggle WYSIWYG"
 msgstr "Växla WYSIWYG"
 
-#: src/whisp/dialogs/preferences.py:337
+#: src/whisp/dialogs/preferences.py:423
 msgid "Navigation"
 msgstr "Navigering"
 
-#: src/whisp/dialogs/preferences.py:338
+#: src/whisp/dialogs/preferences.py:424
 msgid "Previous Note"
 msgstr "Föregående anteckning"
 
-#: src/whisp/dialogs/preferences.py:339
+#: src/whisp/dialogs/preferences.py:425
 msgid "Next Note"
 msgstr "Nästa anteckning"
 
-#: src/whisp/dialogs/preferences.py:340
+#: src/whisp/dialogs/preferences.py:426
 msgid "First Note"
 msgstr "Första anteckning"
 
-#: src/whisp/dialogs/preferences.py:341
+#: src/whisp/dialogs/preferences.py:427
 msgid "Last Note"
 msgstr "Sista anteckning"
 
-#: src/whisp/dialogs/preferences.py:355
+#: src/whisp/dialogs/preferences.py:441
 msgid "Disabled"
 msgstr "Inaktiverad"
 
-#: src/whisp/dialogs/preferences.py:366 src/whisp/dialogs/preferences.py:392
+#: src/whisp/dialogs/preferences.py:452 src/whisp/dialogs/preferences.py:478
 msgid "Reset to Default"
 msgstr "Återställ till standardvärden"
 
 #. --- Storage Page ---
-#: src/whisp/dialogs/preferences.py:383
+#: src/whisp/dialogs/preferences.py:469
 msgid "Storage"
 msgstr "Lagring"
 
-#: src/whisp/dialogs/preferences.py:384
+#: src/whisp/dialogs/preferences.py:470
 msgid "Data Location"
 msgstr "Dataplats"
 
-#: src/whisp/dialogs/preferences.py:386
+#: src/whisp/dialogs/preferences.py:472
 msgid "Notes Directory"
 msgstr "Anteckningskatalog"
 
-#: src/whisp/dialogs/preferences.py:396
+#: src/whisp/dialogs/preferences.py:482
 msgid "Change…"
 msgstr "Ändra…"
 
-#: src/whisp/dialogs/preferences.py:552
+# Gruppen Export i inställningarna
+#: src/whisp/dialogs/preferences.py:492
+msgid "Export"
+msgstr "Export"
+
+#: src/whisp/dialogs/preferences.py:495
+msgid ""
+"Save all current notes as a ZIP archive, with pinned notes in a separate "
+"folder"
+msgstr ""
+"Spara alla aktuella anteckningar som ett ZIP-arkiv, med fästa anteckningar i "
+"en separat mapp"
+
+#: src/whisp/dialogs/preferences.py:497
+msgid "Export…"
+msgstr "Exportera…"
+
+#: src/whisp/dialogs/preferences.py:657
 msgid "Set Shortcut"
 msgstr "Ställ in kortkommando"
 
-#: src/whisp/dialogs/preferences.py:553
+#: src/whisp/dialogs/preferences.py:658
 #, python-brace-format
 msgid "Recording Shortcut for <b>{}</b>"
 msgstr "Spelar in kortkommando för <b>{}</b>"
 
-#: src/whisp/dialogs/preferences.py:562
+#: src/whisp/dialogs/preferences.py:667
 msgid "<span foreground='gray' size='small'>press backspace to disable</span>"
 msgstr ""
 "<span foreground='gray' size='small'>tryck backsteg för att inaktivera</span>"
 
-#: src/whisp/dialogs/preferences.py:581 src/whisp/window.py:882
+#: src/whisp/dialogs/preferences.py:686 src/whisp/dialogs/preferences.py:977
+#: src/whisp/overview.py:1325 src/whisp/window.py:908
 msgid "Cancel"
 msgstr "Avbryt"
 
-#: src/whisp/dialogs/preferences.py:619
+#: src/whisp/dialogs/preferences.py:724
 msgid "This shortcut is already in use"
 msgstr "Detta kortkommando används redan"
 
-#: src/whisp/dialogs/preferences.py:642
+#: src/whisp/dialogs/preferences.py:747
 msgid "Select Notes Directory"
 msgstr "Välj anteckningskatalog"
+
+#: src/whisp/dialogs/preferences.py:883
+msgid "Hide Whisp instead of quitting when closed"
+msgstr "Dölj Whisp i stället för att avsluta när det stängs"
+
+#: src/whisp/dialogs/preferences.py:894
+msgid "Keep reminders active after a reboot"
+msgstr "Behåll påminnelser aktiva efter en omstart"
+
+#: src/whisp/dialogs/preferences.py:927 src/whisp/dialogs/preferences.py:958
+msgid "Keep Whisp Running in Background?"
+msgstr "Behåll Whisp körande i bakgrunden?"
+
+#: src/whisp/dialogs/preferences.py:928
+msgid ""
+"Reminders can only notify you after closing Whisp when background mode is "
+"turned on."
+msgstr ""
+"Påminnelser kan endast meddela dig efter att Whisp har stängts om "
+"bakgrundsläget är på."
+
+#: src/whisp/dialogs/preferences.py:934
+msgid "Done"
+msgstr "Färdig"
+
+#: src/whisp/dialogs/preferences.py:959
+msgid ""
+"You have active reminders set. Closing Whisp without background mode will "
+"stop notifications until you open it again."
+msgstr ""
+"Du har aktiva påminnelser. Att stänga Whisp utan bakgrundsläget kommer "
+"stoppa aviseringar till du öppnar det igen."
+
+#: src/whisp/dialogs/preferences.py:964
+msgid "Hide to Background"
+msgstr "Dölj i bakgrunden"
+
+#: src/whisp/dialogs/preferences.py:967 src/whisp/dialogs/preferences.py:978
+msgid "Quit Anyway"
+msgstr "Avsluta ändå"
 
 #: src/whisp/dialogs/whats_new.py:51
 #, python-brace-format
@@ -401,15 +535,27 @@ msgstr "Utgivet {date}"
 msgid "Updates since your last visit"
 msgstr "Uppdateringar sedan ditt senaste besök"
 
-#: src/whisp/dialogs/whats_new.py:102
+#: src/whisp/dialogs/whats_new.py:95
+msgid ""
+"Search all the notes with highlighted previews, Drag and Drop the notes or "
+"delete them. Trigger it with Ctrl+O."
+msgstr ""
+"Sök alla anteckningarna med färgmarkerade förhandsgranskningar, dra och "
+"släpp anteckningarna eller ta bort dem. Starta den med Ctrl+O."
+
+#: src/whisp/dialogs/whats_new.py:103
+msgid "Try Notes Overview"
+msgstr "Testa anteckningsöversikten"
+
+#: src/whisp/dialogs/whats_new.py:147
 msgid "New Features"
 msgstr "Nya funktioner"
 
-#: src/whisp/dialogs/whats_new.py:134
+#: src/whisp/dialogs/whats_new.py:179
 msgid "Bug Fixes"
 msgstr "Felfixar"
 
-#: src/whisp/dialogs/whats_new.py:170
+#: src/whisp/dialogs/whats_new.py:215
 msgid ""
 "<span size='small' foreground='gray'>Thanks for reading, and have a great "
 "day!</span>"
@@ -417,15 +563,15 @@ msgstr ""
 "<span size='small' foreground='gray'>Tack för att du läste, och ha så kul!</"
 "span>"
 
-#: src/whisp/dialogs/whats_new.py:178
+#: src/whisp/dialogs/whats_new.py:223
 msgid "Full Release Notes ↗"
 msgstr "Fullständiga kommentarer till utgåva ↗"
 
-#: src/whisp/dialogs/whats_new.py:202
+#: src/whisp/dialogs/whats_new.py:247
 msgid "This release was made possible by users like you!"
 msgstr "Denna utgåva gjordes möjlig av användare som du!"
 
-#: src/whisp/dialogs/whats_new.py:211
+#: src/whisp/dialogs/whats_new.py:256
 msgid ""
 "I love making Whisp, but I cannot do it alone. Help support further "
 "development by donating."
@@ -433,193 +579,240 @@ msgstr ""
 "Jag älskar att utveckla Whisp, men kan inte göra det ensam. Stöd vidare "
 "utveckling genom att donera."
 
-#: src/whisp/dialogs/whats_new.py:219
+#: src/whisp/dialogs/whats_new.py:264
 msgid "❤ Support Whisp"
 msgstr "❤ Stöd Whisp"
 
-#: src/whisp/editor.py:359
+#: src/whisp/editor.py:517 src/whisp/editor.py:544
+msgid "Code copied"
+msgstr "Kod kopierad"
+
+#: src/whisp/editor.py:658
+msgid "Copy code"
+msgstr "Kopiera kod"
+
+#: src/whisp/editor.py:675
+#, python-brace-format
+msgid "Reminder: {due}"
+msgstr "Påminnelse: {due}"
+
+#: src/whisp/editor.py:757
+msgid "Reminder deactivated"
+msgstr "Påminnelse inaktiverad"
+
+#: src/whisp/editor.py:757
+#, python-brace-format
+msgid "{n} reminders deactivated"
+msgstr "{n} påminnelser inaktiverade"
+
+# TODO: Mycket regex som inte är översättningsbar: https://
+# github.com/
+# tanaybhomia/Whisp/blob/main/src/whisp/reminders.py
+#. Translators: Keep the syntax examples "at 6pm" and "tomorrow" in English; the reminder parser only recognizes English time expressions.
+#: src/whisp/editor.py:773
+msgid "Add a time (e.g. at 6pm, tomorrow) to set reminder"
+msgstr "Lägg till en tid (t.ex 6pm, tomorrow) för att sätta en påminnelse"
+
+#: src/whisp/editor.py:787
+#, python-brace-format
+msgid "Reminder updated for {time}"
+msgstr "Påminnelse uppdaterad till {time}"
+
+#: src/whisp/editor.py:789
+#, python-brace-format
+msgid "Reminder set for {time}"
+msgstr "Påminnelse satt till {time}"
+
+#: src/whisp/editor.py:1125
 msgid "Toggle AutoPaste clipboard collector"
 msgstr "Växla automatisk inklistringssamlare för urklipp"
 
-#: src/whisp/editor.py:360
+#: src/whisp/editor.py:1126
 msgid "Insert word count of current note"
 msgstr "Infoga ordräkning för aktuell anteckning"
 
-#: src/whisp/editor.py:361 src/whisp/editor.py:365
+#: src/whisp/editor.py:1127 src/whisp/editor.py:1131
 msgid "Current date"
 msgstr "Aktuellt datum"
 
-#: src/whisp/editor.py:362 src/whisp/editor.py:366
+#: src/whisp/editor.py:1128 src/whisp/editor.py:1132
 msgid "Date offset (+/- days)"
 msgstr "Datumförskjutning (+/- dagar)"
 
-#: src/whisp/editor.py:363
+#: src/whisp/editor.py:1129
 msgid "Tomorrow's date"
 msgstr "Morgondagens datum"
 
-#: src/whisp/editor.py:364
+#: src/whisp/editor.py:1130
 msgid "Yesterday's date"
 msgstr "Gårdagens datum"
 
-#: src/whisp/editor.py:367
+#: src/whisp/editor.py:1133
 msgid "Current date and time"
 msgstr "Aktuellt datum och tid"
 
-#: src/whisp/editor.py:368 src/whisp/editor.py:369
+#: src/whisp/editor.py:1134 src/whisp/editor.py:1135
 msgid "Current time"
 msgstr "Aktuell tid"
 
-#: src/whisp/editor.py:370
+#: src/whisp/editor.py:1136
 msgid "Random numbers"
 msgstr "Slumpmässiga siffror"
 
-#: src/whisp/editor.py:371
+#: src/whisp/editor.py:1137
 msgid "Random letters"
 msgstr "Slumpmässiga bokstäver"
 
-#: src/whisp/editor.py:372
+#: src/whisp/editor.py:1138
 msgid "Random alphanumeric"
 msgstr "Slumpmässiga alfanumeriska"
 
-#: src/whisp/editor.py:373
+#: src/whisp/editor.py:1139
 msgid "Insert a random inspirational quote"
 msgstr "Infoga ett slumpmässigt inspirerande citat"
 
-#: src/whisp/editor.py:374
+#: src/whisp/editor.py:1140
 msgid "Open a random Wikipedia page"
 msgstr "Öppna en slumpmässig Wikipedia-sida"
 
-#: src/whisp/editor.py:375
+#: src/whisp/editor.py:1141
 msgid "Ask the Magic 8-Ball"
 msgstr "Fråga den magiska 8-biljardbollen"
 
-#: src/whisp/editor.py:376
+#: src/whisp/editor.py:1142
 msgid "Insert standard placeholder text"
 msgstr "Infoga standardplatshållartext"
 
-#: src/whisp/editor.py:377
+#: src/whisp/editor.py:1143
 msgid "Generate a secure 16-char password"
 msgstr "Generera ett säkert 16 teckens lösenord"
 
-#: src/whisp/editor.py:378
+#: src/whisp/editor.py:1144
 msgid "Generate a standard developer UUID"
 msgstr "Generera ett standardutvecklar-UUID"
 
-#: src/whisp/editor.py:379
+#: src/whisp/editor.py:1145
 msgid "Roll a 20-sided die"
 msgstr "Kasta en 20-sidig tärning"
 
-#: src/whisp/editor.py:380
+#: src/whisp/editor.py:1146
 msgid "Roll a d20 die"
 msgstr "Kasta en t20-tärning"
 
-#: src/whisp/editor.py:381
+#: src/whisp/editor.py:1147
 msgid "Roll 4 d6 dice"
 msgstr "Kasta fyra 6-sidiga tärningar"
 
-#: src/whisp/editor.py:382
+#: src/whisp/editor.py:1148
 msgid "Convert document to uppercase"
 msgstr "Konvertera dokument till versaler"
 
-#: src/whisp/editor.py:383
+#: src/whisp/editor.py:1149
 msgid "Convert document to lowercase"
 msgstr "Konvertera dokument till gemener"
 
-#: src/whisp/editor.py:384
+#: src/whisp/editor.py:1150
 msgid "Convert document to sentence case"
-msgstr "Konvertera dokument till meningsversalisering"
+msgstr "Konvertera dokument så versal inleder mening"
 
-#: src/whisp/editor.py:385
+#: src/whisp/editor.py:1151
 msgid "Convert document to title case"
-msgstr "Konvertera dokument till titelversalisering"
+msgstr "Konvertera dokument så versaler inleder ord"
 
-#: src/whisp/editor.py:386
+#: src/whisp/editor.py:1152
 msgid "Capitalize first letter"
-msgstr "Versalisera första bokstaven"
+msgstr "Gör första bokstaven till versal"
 
-#: src/whisp/editor.py:387
+#: src/whisp/editor.py:1153
 msgid "Strip surrounding quotes"
 msgstr "Ta bort omkringliggande citattecken"
 
-#: src/whisp/editor.py:388
+#: src/whisp/editor.py:1154
 msgid "Add text to the end of every line"
 msgstr "Lägg till text i slutet på varje rad"
 
-#: src/whisp/editor.py:389
+#: src/whisp/editor.py:1155
 msgid "Add text to the beginning of every line"
 msgstr "Lägg till text i början på varje rad"
 
-#: src/whisp/editor.py:390
+#: src/whisp/editor.py:1156
 msgid "Find and replace text"
 msgstr "Sök och ersätt text"
 
-#: src/whisp/editor.py:391
+#: src/whisp/editor.py:1157
 msgid "Sort lines alphabetically"
 msgstr "Sortera rader alfabetiskt"
 
-#: src/whisp/editor.py:392
+#: src/whisp/editor.py:1158
 msgid "Sort lines by first number"
 msgstr "Sortera rader efter nummerordning"
 
-#: src/whisp/editor.py:393
+#: src/whisp/editor.py:1159
 msgid "Reverse line order"
 msgstr "Vänd på radordning"
 
-#: src/whisp/editor.py:394
+#: src/whisp/editor.py:1160
 msgid "Remove empty lines"
 msgstr "Ta bort tomma rader"
 
-#: src/whisp/editor.py:395
+#: src/whisp/editor.py:1161
 msgid "Remove lines containing text"
 msgstr "Ta bort rader som innehåller text"
 
-#: src/whisp/editor.py:396
+#: src/whisp/editor.py:1162
 msgid "Remove lines not containing text"
 msgstr "Ta bort rader som inte innehåller text"
 
-#: src/whisp/editor.py:397
+#: src/whisp/editor.py:1163
 msgid "Keep only lines containing text"
 msgstr "Behåll bara rader som innehåller text"
 
-#: src/whisp/editor.py:398
+#: src/whisp/editor.py:1164
 msgid "Keep only lines not containing text"
 msgstr "Behåll bara rader som inte innehåller text"
 
-#: src/whisp/editor.py:399
+#: src/whisp/editor.py:1165
 msgid "Trim whitespace from all lines"
 msgstr "Trimma blanksteg från alla rader"
 
-#: src/whisp/editor.py:400
+#: src/whisp/editor.py:1166
 msgid "Remove duplicate lines"
 msgstr "Ta bort duplicerade rader"
 
-#: src/whisp/editor.py:401
+#: src/whisp/editor.py:1167
 msgid "Find and group duplicate lines"
 msgstr "Hitta och gruppera duplicerade rader"
 
-#: src/whisp/editor.py:402
+#: src/whisp/editor.py:1168
 msgid "Convert comma-separated items to list"
 msgstr "Konvertera kommaseparerade objekt till lista"
 
-#: src/whisp/editor.py:403
+#: src/whisp/editor.py:1169
 msgid "Convert commas to custom delimiter"
 msgstr "Konvertera kommatecken till anpassad avgränsare"
 
-#: src/whisp/editor.py:404
+#: src/whisp/editor.py:1170
 msgid "Convert lines to comma-separated"
 msgstr "Konvertera rader till kommaseparerade"
 
-#: src/whisp/editor.py:405
+#: src/whisp/editor.py:1171
 msgid "Convert lines to custom delimiter"
 msgstr "Konvertera rader till anpassad avgränsare"
 
-#: src/whisp/editor.py:406
+#: src/whisp/editor.py:1172
 msgid "Move checked items to bottom"
 msgstr "Flytta markerade objekt längst ner"
 
-#: src/whisp/editor.py:407
+#: src/whisp/editor.py:1173
 msgid "Remove all checked items"
 msgstr "Ta bort alla markerade objekt"
+
+# TODO: Mycket regex som inte är översättningsbar: https://github.com/
+# tanaybhomia/Whisp/blob/main/src/whisp/reminders.py
+#. Translators: Keep "@remindme" and the time syntax "at 6pm" in English; the reminder parser only recognizes English keywords. "Take out trash" is an example task and may be translated.
+#: src/whisp/editor.py:1178
+msgid "Set a reminder (e.g. @remindme Take out trash at 6pm)"
+msgstr "Sätt en påminnelse (t.ex. @remindme Ta ut soporna at 6pm)"
 
 #: src/whisp/editor_helpers/editor_expansions.py:288
 msgid "It is certain."
@@ -711,15 +904,15 @@ msgstr "Konverterade till gemener"
 
 #: src/whisp/editor_helpers/editor_expansions.py:372
 msgid "Converted to Title Case"
-msgstr "Konverterade till titelversalisering"
+msgstr "Konverterade så versaler inleder ord"
 
 #: src/whisp/editor_helpers/editor_expansions.py:377
 msgid "Converted to Sentence case"
-msgstr "Konverterade till meningsversalisering"
+msgstr "Konverterade så versal inleder mening"
 
 #: src/whisp/editor_helpers/editor_expansions.py:380
 msgid "Capitalized first letter"
-msgstr "Versaliserade första bokstaven"
+msgstr "Gjorde första bokstaven till versal"
 
 #: src/whisp/editor_helpers/editor_expansions.py:383
 msgid "Stripped quotes"
@@ -797,39 +990,173 @@ msgstr "Ingen text hittades i bild"
 msgid "Failed to extract text from image"
 msgstr "Misslyckades med att extrahera text från bild"
 
-#: src/whisp/window.py:235
-msgid "Back to Notes (Esc)"
-msgstr "Tillbaka till anteckningar (Esc)"
+#: src/whisp/find_bar.py:61 src/whisp/find_bar.py:89
+msgid "Search"
+msgstr "Sök"
 
-#: src/whisp/window.py:245
-msgid "Search Notes (Ctrl+F)"
-msgstr "Sök anteckningar (Ctrl+F)"
+#: src/whisp/find_bar.py:94 src/whisp/find_bar.py:176 src/whisp/find_bar.py:193
+msgid "Replace"
+msgstr "Ersätt"
 
-#: src/whisp/window.py:257
-msgid "Search notes..."
-msgstr "Sök anteckningar…"
+#: src/whisp/find_bar.py:104
+msgid "Re_gular Expressions"
+msgstr "Re_guljära uttryck"
 
-#: src/whisp/window.py:289
+#: src/whisp/find_bar.py:108
+msgid "_Case Sensitive"
+msgstr "_Skiftlägeskänslig"
+
+#: src/whisp/find_bar.py:112
+msgid "Match Whole _Word Only"
+msgstr "Matcha endast hela _ord"
+
+#: src/whisp/find_bar.py:127
+msgid "Search Options"
+msgstr "Sökalternativ"
+
+#: src/whisp/find_bar.py:143
+msgid "Previous Match (Shift+Enter)"
+msgstr "Föregående träff (Skift+Retur)"
+
+#: src/whisp/find_bar.py:152
+msgid "Next Match (Enter)"
+msgstr "Nästa träff (Retur)"
+
+#: src/whisp/find_bar.py:159
+msgid "Close Search (Esc)"
+msgstr "Stäng sökning (Esc)"
+
+#: src/whisp/find_bar.py:196
+msgid "Replace Current Match (Enter)"
+msgstr "Ersätt aktuell träff (Retur)"
+
+#: src/whisp/find_bar.py:200
+msgid "Replace All"
+msgstr "Ersätt alla"
+
+#: src/whisp/find_bar.py:203
+msgid "Replace All Matches"
+msgstr "Ersätt alla träffar"
+
+#: src/whisp/find_bar.py:482
+msgid "No results"
+msgstr "Inga resultat"
+
+#: src/whisp/main.py:224
+msgid "Reminder snoozed for 15 minutes"
+msgstr "Påminnelse slumrad i 15 minuter"
+
+#: src/whisp/overview.py:95 src/whisp/overview.py:1320
+msgid "Untitled Note"
+msgstr "Namnlös anteckning"
+
+#: src/whisp/overview.py:343
+msgid "1 Note"
+msgstr "1 anteckning"
+
+#: src/whisp/overview.py:343
+#, python-brace-format
+msgid "{count} Notes"
+msgstr "{count} anteckningar"
+
+#: src/whisp/overview.py:358
+msgid "New _Note"
+msgstr "Ny _anteckning"
+
+#: src/whisp/overview.py:362
+msgid "Search notes"
+msgstr "Sök anteckningar"
+
+#: src/whisp/overview.py:599 src/whisp/overview.py:1101
+msgid "Default"
+msgstr "Standard"
+
+#: src/whisp/overview.py:1310 src/whisp/window.py:894
+msgid "Cannot delete the default empty note"
+msgstr "Kan inte ta bort den tomma standardanteckningen"
+
+#: src/whisp/overview.py:1322 src/whisp/window.py:905
+msgid "Delete Note?"
+msgstr "Ta bort anteckning?"
+
+#: src/whisp/overview.py:1323 src/whisp/window.py:906
+#, python-brace-format
+msgid ""
+"“{title}” will be moved to the trash. You can undo this with Ctrl+Shift+T."
+msgstr ""
+"”{title}” kommer flyttas till papperskorgen. Du kan ångra detta med "
+"Ctrl+Skift+T."
+
+#: src/whisp/overview.py:1326 src/whisp/window.py:909
+msgid "Delete"
+msgstr "Ta bort"
+
+#: src/whisp/reminders.py:169
+#, python-brace-format
+msgid "Today, {time}"
+msgstr "I dag, {time}"
+
+#: src/whisp/reminders.py:171
+#, python-brace-format
+msgid "Tomorrow, {time}"
+msgstr "I morgon, {time}"
+
+#: src/whisp/reminders.py:173
+#, python-brace-format
+msgid "{weekday}, {time}"
+msgstr "{weekday}, {time}"
+
+#: src/whisp/reminders.py:176 src/whisp/reminders.py:178
+#, python-brace-format
+msgid "{date}, {time}"
+msgstr "{date}, {time}"
+
+#: src/whisp/reminders.py:183 src/whisp/reminders.py:211
+#: src/whisp/reminders.py:884
+msgid "Reminder"
+msgstr "Påminnelse"
+
+#: src/whisp/reminders.py:883
+msgid "Whisp Reminder"
+msgstr "Whisp-påminnelse"
+
+#: src/whisp/reminders.py:900
+msgid "Snooze 15m"
+msgstr "Slumra 15 min"
+
+#: src/whisp/text_search.py:104
+msgid "Match out of sync"
+msgstr "Träff osynkroniserad"
+
+#: src/whisp/window.py:244
+msgid "Toggle Live Formatting"
+msgstr "Växla direkt formatering"
+
+#: src/whisp/window.py:260
+msgid "Notes Overview (Ctrl+O)"
+msgstr "Anteckningsöversikt (Ctrl+O)"
+
+#: src/whisp/window.py:280
 msgid "Keyboard Shortcuts"
 msgstr "Tangentbordsgenvägar"
 
-#: src/whisp/window.py:291
+#: src/whisp/window.py:282
 msgid "About Whisp"
 msgstr "Om Whisp"
 
-#: src/whisp/window.py:295
+#: src/whisp/window.py:286
 msgid "Donate to Whisp"
 msgstr "Donera till Whisp"
 
-#: src/whisp/window.py:546
+#: src/whisp/window.py:560
 msgid "Note pinned"
 msgstr "Anteckning fäst"
 
-#: src/whisp/window.py:577
+#: src/whisp/window.py:597
 msgid "Note Unpinned"
 msgstr "Anteckning lösgjord"
 
-#: src/whisp/window.py:593
+#: src/whisp/window.py:616
 #, python-brace-format
 msgid ""
 "# 👋 Welcome to Whisp!\n"
@@ -883,63 +1210,75 @@ msgstr ""
 "\n"
 "🗑️ Tryck `Ctrl+D` för att ta bort denna anteckning då du har läst den!"
 
-#: src/whisp/window.py:697
-msgid "Whisp just got better!"
-msgstr "Whisp blev just bättre!"
+#: src/whisp/window.py:715
+#, python-brace-format
+msgid "{version}: Notes Overview & Find/Replace"
+msgstr "{version}: Anteckningsöversikt och sök/ersätt"
 
-#: src/whisp/window.py:698
-msgid "Changelogs"
-msgstr "Ändringsloggar"
+#: src/whisp/window.py:716
+msgid "Details"
+msgstr "Detaljer"
 
-#: src/whisp/window.py:807
+#: src/whisp/window.py:830
 msgid "Note Copied"
 msgstr "Anteckning kopierad"
 
-#: src/whisp/window.py:834
+#: src/whisp/window.py:857
 msgid "Note moved to front"
 msgstr "Anteckning flyttad längst fram"
 
-#: src/whisp/window.py:868
-msgid "Cannot delete the default empty note"
-msgstr "Kan inte ta bort den tomma standardanteckningen"
-
-#: src/whisp/window.py:879
-msgid "Delete Note?"
-msgstr "Ta bort anteckning?"
-
-#: src/whisp/window.py:880
-#, python-brace-format
-msgid ""
-"“{title}” will be moved to the trash. You can undo this with Ctrl+Shift+T."
-msgstr ""
-"”{title}” kommer flyttas till papperskorgen. Du kan ångra detta med "
-"Ctrl+Skift+T."
-
-#: src/whisp/window.py:883
-msgid "Delete"
-msgstr "Ta bort"
-
-#: src/whisp/window.py:908
+#: src/whisp/window.py:959
 msgid "Note deleted"
 msgstr "Anteckning borttagen"
 
-#: src/whisp/window.py:927
+#: src/whisp/window.py:962
+msgid "Note deleted — reminder deactivated"
+msgstr "Anteckning borttagen — påminnelse inaktiverad"
+
+#: src/whisp/window.py:978
 #, python-brace-format
 msgid "Permanent delete fallback (Error: {error})"
 msgstr "Reserv för permanent borttagning (Fel: {error})"
 
-#: src/whisp/window.py:929
+#: src/whisp/window.py:980
 #, python-brace-format
 msgid "Failed to delete completely: {error}"
 msgstr "Misslyckades med att ta bort fullständigt: {error}"
 
-#: src/whisp/window.py:1255
+#: src/whisp/window.py:1431
 msgid "Entered Slate mode"
 msgstr "Gick in i distraktionsfritt läge"
 
-#: src/whisp/window.py:1255
+#: src/whisp/window.py:1431
 msgid "Exited Slate mode"
 msgstr "Lämnade distraktionsfritt läge"
+
+#~ msgid "Paper Theme"
+#~ msgstr "Papperstema"
+
+#~ msgid "Replace with"
+#~ msgstr "Ersätt med"
+
+#~ msgid "All"
+#~ msgstr "Alla"
+
+#~ msgid "Whisp just got better!"
+#~ msgstr "Whisp blev just bättre!"
+
+#~ msgid "Changelogs"
+#~ msgstr "Ändringsloggar"
+
+#~ msgid "No Notes Found"
+#~ msgstr "Inga anteckningar hittades"
+
+#~ msgid "Try searching with different terms"
+#~ msgstr "Försök söka med andra termer"
+
+#~ msgid "Back to Notes (Esc)"
+#~ msgstr "Tillbaka till anteckningar (Esc)"
+
+#~ msgid "Search notes..."
+#~ msgstr "Sök anteckningar…"
 
 #, python-brace-format
 #~ msgid "What's New in v{version}"

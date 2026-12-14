@@ -241,14 +241,14 @@ class WhispWindow(Adw.ApplicationWindow):
 
         # WYSIWYG Toggle Button
         self.wysiwyg_btn = Gtk.ToggleButton(icon_name="view-reveal-symbolic")
-        self.wysiwyg_btn.set_tooltip_text("Toggle Live Formatting")
+        self.wysiwyg_btn.set_tooltip_text(_("Toggle Live Formatting"))
         self.wysiwyg_btn.set_active(config.get("wysiwyg_mode", False))
         self.wysiwyg_btn.connect("toggled", self.on_wysiwyg_toggled)
         editor_box.append(self.wysiwyg_btn)
 
         # Pin Note Button
         self.pin_btn = Gtk.ToggleButton(icon_name="io.github.tanaybhomia.Whisp-pin-symbolic")
-        self.pin_btn.set_tooltip_text("Pin Note")
+        self.pin_btn.set_tooltip_text(_("Pin Note"))
         self.pin_btn.connect("toggled", self.on_pin_note_toggled)
         editor_box.append(self.pin_btn)
         self.header_start_stack.add_named(editor_box, "editor")

@@ -769,6 +769,7 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
 
         parsed = parse_reminder_line(line_text)
         if parsed is None:
+            # Translators: Keep the syntax examples "at 6pm" and "tomorrow" in English; the reminder parser only recognizes English time expressions.
             self._show_reminder_toast(_("Add a time (e.g. at 6pm, tomorrow) to set reminder"))
             return False
 
@@ -1173,6 +1174,7 @@ class NoteEditor(Gtk.Overlay, EditorListMixin, EditorPasteMixin, EditorExpansion
             ]
             
             if is_at_cmd:
+                # Translators: Keep "@remindme" and the time syntax "at 6pm" in English; the reminder parser only recognizes English keywords. "Take out trash" is an example task and may be translated.
                 matches = [("@remindme", _("Set a reminder (e.g. @remindme Take out trash at 6pm)"))]
             else:
                 matches = [s for s in suggestions if s[0].startswith(word.lower())]

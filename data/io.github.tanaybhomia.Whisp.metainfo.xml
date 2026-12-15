@@ -77,19 +77,22 @@
   <content_rating type="oars-1.1" />
 
   <releases>
-    <release version="1.9.0" date="2026-12-11">
+    <release version="1.9.0" date="2026-12-15">
       <description>
-        <p><em>Smart Reminders, Syntax Highlighting, and Live Preferences Preview</em></p>
+        <p><em>Smart Reminders, Syntax Highlighting, Floating Find &amp; Replace, and Link Polish</em></p>
         <p><em>New Features</em></p>
         <ul>
-          <li>Smart Reminders: Type <code>@remindme</code> with natural dates or times (such as <code>at 6pm</code>, <code>tomorrow</code>, or <code>in 20 mins</code>) and press Enter to schedule native desktop notifications, with completed lines automatically struck through.</li>
-          <li>Code Blocks &amp; Code Notes: Multi-language syntax highlighting for fenced code blocks (<code>```py</code>) and full-note <code>code: lang</code> mode, featuring a GNOME card with a one-click Copy button in WYSIWYG mode, smart indentation, and <code>Ctrl+C</code> quick block copying.</li>
-          <li>Default Code Language &amp; Live Preview: Configure a fallback language for unnamed code blocks in Preferences and preview your Paper Theme, font, and line spacing live.</li>
+          <li>Smart Reminders: Type <code>@remindme</code> with natural times (e.g. <code>at 6pm</code>, <code>tomorrow</code>) to schedule desktop notifications with automatic completion strikethrough.</li>
+          <li>Code Blocks &amp; Notes: Syntax highlighting for fenced code blocks (<code>```py</code>) and <code>code: lang</code> notes, with a default language option and one-click or <code>Ctrl+C</code> block copying.</li>
+          <li>Floating Find &amp; Replace: Redesigned compact floating search bar for <code>Ctrl+F</code> and <code>Ctrl+H</code>.</li>
+          <li>Smarter Links: Long URLs auto-shorten visually while copying the full URL, duplicate links get <code>[#]</code> badges, <code>[label](url)</code> links are highlighted, and <code>Ctrl+K</code> inserts a link.</li>
+          <li>Markdown Dividers &amp; Live Preview: Render horizontal line breaks cleanly in WYSIWYG mode, and preview Paper Themes, fonts, and line spacing live in Preferences.</li>
         </ul>
         <p><em>Fixes &amp; Polish</em></p>
         <ul>
-          <li>Refined header bar spacing and flat Delete icon styling to match GNOME HIG.</li>
-          <li>Fixed pinned tabs ordering in Notes Overview and <code>Tab</code> key cursor indentation mid-line.</li>
+          <li>Checkboxes &amp; Tab Behavior: Preserved surrounding text and line breaks during WYSIWYG checkbox conversion, and fixed <code>Tab</code> inserting spaces at the cursor mid-line.</li>
+          <li>Editor &amp; Overview Fixes: Kept <code>Ctrl+Backspace</code> and <code>Ctrl+Delete</code> on the current line, fixed pinned note ordering in Notes Overview, and refined header bar spacing.</li>
+          <li>Stability &amp; Translations: Resolved link-click and code-block crashes, made headerbar tooltips translatable, and updated community translations.</li>
         </ul>
       </description>
     </release>

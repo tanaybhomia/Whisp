@@ -712,8 +712,8 @@ class WhispWindow(Adw.ApplicationWindow):
                     if not is_first_run and releases_list:
                         if hasattr(Adw, "Banner"):
                             self.update_banner = Adw.Banner(
-                                title=_("Whisp just got better!"),
-                                button_label=_("Changelogs")
+                                title=_("{version}: Reminders, Code & Links").format(version=latest_version),
+                                button_label=_("Details")
                             )
                             self.update_banner.add_css_class("whisp-update-banner")
                             

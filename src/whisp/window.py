@@ -712,8 +712,8 @@ class WhispWindow(Adw.ApplicationWindow):
                     if not is_first_run and releases_list:
                         if hasattr(Adw, "Banner"):
                             self.update_banner = Adw.Banner(
-                                title=_("{version}: Notes Overview & Find/Replace").format(version=latest_version),
-                                button_label=_("Details")
+                                title=_("Whisp just got better!"),
+                                button_label=_("Changelogs")
                             )
                             self.update_banner.add_css_class("whisp-update-banner")
                             
@@ -1293,10 +1293,6 @@ class WhispWindow(Adw.ApplicationWindow):
         .whisp-update-banner > revealer > widget {{
             background: mix(@dialog_bg_color, @accent_bg_color, 0.15);
             color: @window_fg_color;
-        }}
-        .whisp-spotlight-card {{
-            padding: 14px 16px;
-            background: mix(@card_bg_color, @accent_bg_color, 0.08);
         }}
         
         .theme-btn {{

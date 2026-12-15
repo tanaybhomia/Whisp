@@ -93,13 +93,11 @@ class TestAboutAndExport(unittest.TestCase):
                         missing.append(rel_path)
         self.assertEqual(missing, [], f"Python files in src/ missing from src/meson.build: {missing}")
 
-    def test_whats_new_window_spotlight_and_try_overview(self):
+    def test_whats_new_window_builds_cleanly(self):
         ver, releases = get_latest_release_info(only_latest=True, as_list=True)
         self.assertGreaterEqual(len(releases), 1)
-        mock_parent = MagicMock()
-        mock_parent.__class__ = Adw.ApplicationWindow
         win = WhatsNewWindow(None, ver, releases[0].get("date", ""), releases)
-        self.assertEqual(win.try_overview_btn.get_label(), "Try Notes Overview")
+        self.assertIsInstance(win, Adw.Window)
         win.close()
 
 

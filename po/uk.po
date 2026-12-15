@@ -7,8 +7,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: whisp main\n"
 "Report-Msgid-Bugs-To: https://github.com/tanaybhomia/Whisp/issues\n"
-"POT-Creation-Date: 2026-12-14 10:53+0000\n"
-"PO-Revision-Date: 2026-12-15 17:52+0200\n"
+"POT-Creation-Date: 2026-12-15 13:52+0000\n"
+"PO-Revision-Date: 2026-12-15 20:19+0200\n"
 "Last-Translator: Yuri Chornoivan <yurchor@ukr.net>\n"
 "Language-Team: Ukrainian <trans-uk@lists.fedoraproject.org>\n"
 "Language: uk\n"
@@ -139,7 +139,6 @@ msgstr "Типовий для системи"
 
 #. Theme Snippets Group (Live Preview Card + Compact 1-Row Selector)
 #: src/whisp/dialogs/preferences.py:109
-#| msgid "Previous Note"
 msgid "Preview"
 msgstr "Перегляд"
 
@@ -287,7 +286,6 @@ msgid "Links"
 msgstr "Посилання"
 
 #: src/whisp/dialogs/preferences.py:326
-#| msgid "Sorted lines numerically"
 msgid "Shorten Long Links Automatically"
 msgstr "Скорочувати довгі посилання автоматично"
 
@@ -302,8 +300,8 @@ msgstr "Виявляти і підсвічувати посилання"
 #: src/whisp/dialogs/preferences.py:339
 msgid "Highlight web links and allow opening them with Ctrl+Click"
 msgstr ""
-"Підсвічувати вебпосилання і надавати змогу їх відкривати за допомогою Ctrl+кл"
-"ацання"
+"Підсвічувати вебпосилання і надавати змогу їх відкривати за допомогою "
+"Ctrl+клацання"
 
 #. --- Running Group ---
 #: src/whisp/dialogs/preferences.py:353
@@ -347,7 +345,7 @@ msgstr "Програма"
 msgid "New Note"
 msgstr "Створити нотатку"
 
-#: src/whisp/dialogs/preferences.py:405 src/whisp/dialogs/whats_new.py:86
+#: src/whisp/dialogs/preferences.py:405
 msgid "Notes Overview"
 msgstr "Огляд нотаток"
 
@@ -545,28 +543,15 @@ msgstr "Випущено {date}"
 msgid "Updates since your last visit"
 msgstr "Оновлення з часу вашого попереднього відвідування"
 
-#: src/whisp/dialogs/whats_new.py:95
-msgid ""
-"Search all the notes with highlighted previews, Drag and Drop the notes or "
-"delete them. Trigger it with Ctrl+O."
-msgstr ""
-"Шукайте у усіх нотатках, переглядаючи їх із підсвіченими фрагментами; "
-"переміщуйте нотатки за допомогою перетягування зі скиданням або вилучайте "
-"їх. Викликати цю можливість можна комбінацією клавіш Ctrl+O."
-
-#: src/whisp/dialogs/whats_new.py:103
-msgid "Try Notes Overview"
-msgstr "Спробуйте «Огляд нотаток»"
-
-#: src/whisp/dialogs/whats_new.py:147
+#: src/whisp/dialogs/whats_new.py:102
 msgid "New Features"
 msgstr "Нові можливості"
 
-#: src/whisp/dialogs/whats_new.py:179
+#: src/whisp/dialogs/whats_new.py:134
 msgid "Bug Fixes"
 msgstr "Виправлення вад"
 
-#: src/whisp/dialogs/whats_new.py:215
+#: src/whisp/dialogs/whats_new.py:170
 msgid ""
 "<span size='small' foreground='gray'>Thanks for reading, and have a great "
 "day!</span>"
@@ -574,15 +559,15 @@ msgstr ""
 "<span size='small' foreground='gray'>Дякуємо за те, що прочитали, і гарного "
 "дня!</span>"
 
-#: src/whisp/dialogs/whats_new.py:223
+#: src/whisp/dialogs/whats_new.py:178
 msgid "Full Release Notes ↗"
 msgstr "Нотатки щодо випуску повністю ↗"
 
-#: src/whisp/dialogs/whats_new.py:247
+#: src/whisp/dialogs/whats_new.py:202
 msgid "This release was made possible by users like you!"
 msgstr "Випуск став можливим завдяки таким самим користувачам, що і ви!"
 
-#: src/whisp/dialogs/whats_new.py:256
+#: src/whisp/dialogs/whats_new.py:211
 msgid ""
 "I love making Whisp, but I cannot do it alone. Help support further "
 "development by donating."
@@ -590,17 +575,15 @@ msgstr ""
 "Я люблю писати Whisp, та не можу робити це без допомоги. Підтримайте "
 "подальшу розробку грошима."
 
-#: src/whisp/dialogs/whats_new.py:264
+#: src/whisp/dialogs/whats_new.py:219
 msgid "❤ Support Whisp"
 msgstr "❤ Підтримати Whisp"
 
 #: src/whisp/editor.py:517 src/whisp/editor.py:544
-#| msgid "Note Copied"
 msgid "Code copied"
 msgstr "Код скопійовано"
 
 #: src/whisp/editor.py:658
-#| msgid "Copy Note"
 msgid "Copy code"
 msgstr "Копіювати код"
 
@@ -1050,7 +1033,7 @@ msgstr "Замінити всі відповідники"
 msgid "No results"
 msgstr "Нічого не знайдено"
 
-#: src/whisp/main.py:224
+#: src/whisp/main.py:218
 msgid "Reminder snoozed for 15 minutes"
 msgstr "Нагадування відкладено на 15 хвилин"
 
@@ -1219,8 +1202,8 @@ msgstr ""
 
 #: src/whisp/window.py:715
 #, python-brace-format
-msgid "{version}: Notes Overview & Find/Replace"
-msgstr "{version}: огляд нотаток і пошук із заміною"
+msgid "{version}: Reminders, Code & Links"
+msgstr "{version}: нагадування, код і посилання"
 
 #: src/whisp/window.py:716
 msgid "Details"
@@ -1252,13 +1235,28 @@ msgstr "Резервне остаточне вилучення (Помилка: 
 msgid "Failed to delete completely: {error}"
 msgstr "Не вдалося повністю вилучити: {error}"
 
-#: src/whisp/window.py:1431
+#: src/whisp/window.py:1427
 msgid "Entered Slate mode"
 msgstr "Увімкнено режим планшета"
 
-#: src/whisp/window.py:1431
+#: src/whisp/window.py:1427
 msgid "Exited Slate mode"
 msgstr "Вимкнено режим планшета"
+
+#~ msgid ""
+#~ "Search all the notes with highlighted previews, Drag and Drop the notes "
+#~ "or delete them. Trigger it with Ctrl+O."
+#~ msgstr ""
+#~ "Шукайте у усіх нотатках, переглядаючи їх із підсвіченими фрагментами; "
+#~ "переміщуйте нотатки за допомогою перетягування зі скиданням або вилучайте "
+#~ "їх. Викликати цю можливість можна комбінацією клавіш Ctrl+O."
+
+#~ msgid "Try Notes Overview"
+#~ msgstr "Спробуйте «Огляд нотаток»"
+
+#, python-brace-format
+#~ msgid "{version}: Notes Overview & Find/Replace"
+#~ msgstr "{version}: огляд нотаток і пошук із заміною"
 
 #~ msgid "Paper Theme"
 #~ msgstr "Тема паперу"

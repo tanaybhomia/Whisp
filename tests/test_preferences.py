@@ -154,6 +154,63 @@ class TestPreferences(unittest.TestCase):
             finally:
                 cfg_mod.CONFIG_DIR, cfg_mod.CONFIG_FILE, cfg_mod.STATE_DIR, cfg_mod.STATE_FILE = orig_paths
 
+    def test_developer_tab_hidden_by_default_and_active_in_dev_mode(self):
+        import tempfile
+        from pathlib import Path
+
+        # Normal/Flatpak mode: Developer tab must never be attached
+        self.assertFalse(getattr(config, "dev_mode", False))
+        self.assertFalse(hasattr(self.dialog, "dev_page"))
+        self.assertFalse(hasattr(self.dialog, "dev_always_banner_switch"))
+
+        # --dev mode: Developer tab is attached and toggles/banner/seeding work
+        orig_dev = config.dev_mode
+        orig_banner = config.get("dev_always_show_update_banner", False)
+        orig_data_dir = config.config_data.get("data_dir")
+        try:
+            config.dev_mode = True
+            with tempfile.TemporaryDirectory() as tmpdir:
+                config.config_data["data_dir"] = tmpdir
+                dev_dialog = PreferencesDialog(self.mock_window)
+                self.assertTrue(hasattr(dev_dialog, "dev_page"))
+                self.assertEqual(dev_dialog.dev_page.get_title(), "Developer")
+                self.assertTrue(hasattr(dev_dialog, "dev_always_banner_switch"))
+
+                dev_dialog.dev_always_banner_switch.set_active(True)
+                self.assertTrue(config.get("dev_always_show_update_banner"))
+                self.mock_window.show_update_banner.assert_called_once()
+
+                def _find_button_by_label(widget, target_label):
+                    from gi.repository import Gtk
+                    if isinstance(widget, Gtk.Button) and widget.get_label() == target_label:
+                        return widget
+                    child = widget.get_first_child()
+                    while child is not None:
+                        found = _find_button_by_label(child, target_label)
+                        if found is not None:
+                            return found
+                        child = child.get_next_sibling()
+                    return None
+
+                seed_btn = _find_button_by_label(dev_dialog.dev_page, "Create")
+                self.assertIsNotNone(seed_btn)
+                assert seed_btn is not None
+                seed_btn.emit("clicked")
+                seeded = sorted(p.name for p in Path(tmpdir).glob("dev-sample-*.md"))
+                self.assertEqual(seeded, ["dev-sample-code.md", "dev-sample-links.md", "dev-sample-reminders.md"])
+
+                # Trigger Update Banner button directly
+                show_btn = _find_button_by_label(dev_dialog.dev_page, "Show")
+                self.assertIsNotNone(show_btn)
+                assert show_btn is not None
+                show_btn.emit("clicked")
+                self.assertGreaterEqual(self.mock_window.show_update_banner.call_count, 2)
+        finally:
+            config.dev_mode = orig_dev
+            config.set("dev_always_show_update_banner", orig_banner)
+            if orig_data_dir is not None:
+                config.config_data["data_dir"] = orig_data_dir
+
 
 if __name__ == "__main__":
     unittest.main()

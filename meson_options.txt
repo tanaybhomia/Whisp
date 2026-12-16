@@ -1,0 +1,6 @@
+option(
+  'dev_tools',
+  type: 'boolean',
+  value: false,
+  description: 'Install developer testing UI tools'
+)

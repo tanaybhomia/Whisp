@@ -704,34 +704,59 @@ class WhispWindow(Adw.ApplicationWindow):
                 self.carousel.set_opacity(1)
                 self.update_title()
                 
+                force_dev_banner = bool(
+                    getattr(config, "dev_mode", False)
+                    and config.get("dev_always_show_update_banner", False)
+                )
                 last_seen = config.get("last_seen_version", "0.0.0")
                 latest_version, releases_list = self._get_latest_release_info(last_seen=last_seen, as_list=True)
-                
+
                 if latest_version != "Unknown" and latest_version != last_seen:
                     config.set("last_seen_version", latest_version)
                     if not is_first_run and releases_list:
-                        if hasattr(Adw, "Banner"):
-                            self.update_banner = Adw.Banner(
-                                title=_("{version}: Reminders, Code & Links").format(version=latest_version),
-                                button_label=_("Details")
-                            )
-                            self.update_banner.add_css_class("whisp-update-banner")
-                            
-                            def on_banner_clicked(btn):
-                                if self.update_banner:
-                                    self.update_banner.set_revealed(False)
-                                self.show_whats_new_dialog(version=latest_version, releases_list=releases_list)
-
-                            self.update_banner.connect("button-clicked", on_banner_clicked)
-                            self.toolbar_view.add_top_bar(self.update_banner)
-                            self.update_banner.set_revealed(True)
-                        else:
-                            self.on_about(None, None)
+                        self.show_update_banner(version=latest_version, releases_list=releases_list)
+                elif force_dev_banner:
+                    self.show_update_banner()
                         
                 return False
             
             if not skip_restore:
                 GLib.timeout_add(50, restore_session)
+
+    def show_update_banner(self, version=None, releases_list=None):
+        """Show the in-window update banner for the given or latest release."""
+        if not version or not releases_list:
+            version, releases_list = self._get_latest_release_info(last_seen="0.0.0", only_latest=True, as_list=True)
+        if not version or version == "Unknown" or not releases_list:
+            return
+
+        self._banner_version = version
+        self._banner_releases = releases_list
+        banner_title = _("{version}: Reminders, Code & Links").format(version=version)
+
+        if hasattr(Adw, "Banner"):
+            if self.update_banner is None:
+                self.update_banner = Adw.Banner(
+                    title=banner_title,
+                    button_label=_("Details")
+                )
+                self.update_banner.add_css_class("whisp-update-banner")
+
+                def on_banner_clicked(_btn):
+                    if self.update_banner:
+                        self.update_banner.set_revealed(False)
+                    self.show_whats_new_dialog(
+                        version=getattr(self, "_banner_version", None),
+                        releases_list=getattr(self, "_banner_releases", None),
+                    )
+
+                self.update_banner.connect("button-clicked", on_banner_clicked)
+                self.toolbar_view.add_top_bar(self.update_banner)
+            else:
+                self.update_banner.set_title(banner_title)
+            self.update_banner.set_revealed(True)
+        else:
+            self.on_about(None, None)
 
     def on_compact_mode_changed(self, compact: bool):
         self.is_compact_mode = compact

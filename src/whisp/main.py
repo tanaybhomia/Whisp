@@ -12,6 +12,7 @@ gi.require_version('Adw', '1')
 from gi.repository import Gtk, Adw, Gdk, Gio, GLib
 Adw.init()
 from typing import cast
+from whisp.config import config
 from whisp.window import WhispWindow
 from whisp.editor import NoteEditor
 from whisp.reminders import reminder_manager
@@ -19,6 +20,7 @@ from whisp.reminders import reminder_manager
 _ = gettext.gettext
 
 IS_DEV_MODE = "--dev" in sys.argv
+config.dev_mode = IS_DEV_MODE
 
 class WhispApp(Adw.Application):
     def __init__(self):

@@ -53,4 +53,7 @@ moduledir = join_paths(pkgdatadir, 'whisp')
 
 install_data(whisp_sources, install_dir: moduledir)
 install_data(whisp_dialogs_sources, install_dir: join_paths(moduledir, 'dialogs'))
+if get_option('dev_tools')
+  install_data(['whisp/dialogs/dev_preferences.py'], install_dir: join_paths(moduledir, 'dialogs'))
+endif
 install_data(whisp_editor_helpers_sources, install_dir: join_paths(moduledir, 'editor_helpers'))

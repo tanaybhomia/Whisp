@@ -45,6 +45,7 @@ class Config:
     }
 
     def __init__(self):
+        self.dev_mode = False
         self.config_data = {
             "data_dir": str(Path(GLib.get_user_data_dir()) / "whisp" / "notes"),
             "font_name": "Monospace 11",

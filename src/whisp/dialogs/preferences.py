@@ -503,6 +503,13 @@ class PreferencesDialog(Adw.PreferencesDialog):
 
         self.add(storage_page)
 
+        if getattr(config, "dev_mode", False):
+            try:
+                from whisp.dialogs.dev_preferences import build_developer_page
+                self.add(build_developer_page(self, self.parent_window))
+            except ImportError:
+                pass
+
     def _update_hidden_switch_sensitivity(self):
         can_start_hidden = self.startup_switch.get_active()
         self.hidden_row.set_sensitive(can_start_hidden)

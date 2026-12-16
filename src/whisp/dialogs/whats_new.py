@@ -8,11 +8,12 @@ class WhatsNewWindow(Adw.Window):
         super().__init__(
             transient_for=parent_win,
             modal=True,
-            default_width=440,
-            default_height=580,
-            resizable=False,
+            default_width=520,
+            default_height=680,
+            resizable=True,
             title=""
         )
+        self.set_size_request(380, 480)
         
         main_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         
@@ -68,7 +69,38 @@ class WhatsNewWindow(Adw.Window):
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         scroll.set_vexpand(True)
         
-        content_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0, margin_start=24, margin_end=24, margin_bottom=20)
+        content_box = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=0,
+            margin_start=24,
+            margin_end=24,
+            margin_bottom=24,
+        )
+
+        def _build_bullet_row(item: str) -> Gtk.Box:
+            if ":" in item:
+                t, _sep, r = item.partition(":")
+                b_t = GLib.markup_escape_text(t.strip())
+                b_r = GLib.markup_escape_text(r)
+                item_markup = f"<b>{b_t}:</b>{b_r}"
+            else:
+                item_markup = GLib.markup_escape_text(item)
+
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            bullet = Gtk.Label(label="•", valign=Gtk.Align.START)
+            bullet.add_css_class("dim-label")
+            item_lbl = Gtk.Label(
+                label=item_markup,
+                use_markup=True,
+                wrap=True,
+                xalign=0,
+                hexpand=True,
+                justify=Gtk.Justification.LEFT,
+                halign=Gtk.Align.FILL,
+            )
+            row.append(bullet)
+            row.append(item_lbl)
+            return row
 
         for r_idx, rel in enumerate(rels_to_show):
             rel_ver = rel.get("version", "")
@@ -103,29 +135,13 @@ class WhatsNewWindow(Adw.Window):
                     use_markup=True,
                     halign=Gtk.Align.START,
                     margin_top=8,
-                    margin_bottom=6
+                    margin_bottom=8
                 )
                 content_box.append(feat_title)
-                
-                feat_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_bottom=12)
+
+                feat_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_bottom=14)
                 for item in features:
-                    if ":" in item:
-                        t, _sep, r = item.partition(":")
-                        b_t = GLib.markup_escape_text(t.strip())
-                        b_r = GLib.markup_escape_text(r)
-                        item_markup = f"• <b>{b_t}:</b>{b_r}"
-                    else:
-                        escaped = GLib.markup_escape_text(item)
-                        item_markup = f"• {escaped}"
-                    
-                    item_lbl = Gtk.Label(
-                        label=item_markup,
-                        use_markup=True,
-                        wrap=True,
-                        justify=Gtk.Justification.LEFT,
-                        halign=Gtk.Align.START
-                    )
-                    feat_box.append(item_lbl)
+                    feat_box.append(_build_bullet_row(item))
                 content_box.append(feat_box)
 
             # Bug Fixes Section
@@ -134,30 +150,14 @@ class WhatsNewWindow(Adw.Window):
                     label=f"<b>{_('Bug Fixes')}</b>",
                     use_markup=True,
                     halign=Gtk.Align.START,
-                    margin_top=10 if features else 8,
-                    margin_bottom=6
+                    margin_top=12 if features else 8,
+                    margin_bottom=8
                 )
                 content_box.append(fix_title)
-                
-                fix_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_bottom=12)
+
+                fix_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_bottom=14)
                 for item in bug_fixes:
-                    if ":" in item:
-                        t, _sep, r = item.partition(":")
-                        b_t = GLib.markup_escape_text(t.strip())
-                        b_r = GLib.markup_escape_text(r)
-                        item_markup = f"• <b>{b_t}:</b>{b_r}"
-                    else:
-                        escaped = GLib.markup_escape_text(item)
-                        item_markup = f"• {escaped}"
-                    
-                    item_lbl = Gtk.Label(
-                        label=item_markup,
-                        use_markup=True,
-                        wrap=True,
-                        justify=Gtk.Justification.LEFT,
-                        halign=Gtk.Align.START
-                    )
-                    fix_box.append(item_lbl)
+                    fix_box.append(_build_bullet_row(item))
                 content_box.append(fix_box)
 
             if is_multi_release and r_idx < len(rels_to_show) - 1:
@@ -190,14 +190,12 @@ class WhatsNewWindow(Adw.Window):
                 
         full_changelog_btn.connect("clicked", on_changelog_click)
         content_box.append(full_changelog_btn)
-        
-        scroll.set_child(content_box)
-        main_box.append(scroll)
-        
-        # Bottom Support Banner Card
+
+        # Support Banner Card (inside scroll area so changelog gets full height)
         support_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         support_card.add_css_class("whisp-support-card")
-        
+        support_card.set_margin_top(4)
+
         support_title = Gtk.Label(
             label=_("This release was made possible by users like you!"),
             use_markup=True,
@@ -206,7 +204,7 @@ class WhatsNewWindow(Adw.Window):
             halign=Gtk.Align.CENTER
         )
         support_title.add_css_class("support-title")
-        
+
         support_msg = Gtk.Label(
             label=_("I love making Whisp, but I cannot do it alone. Help support further development by donating."),
             use_markup=True,
@@ -215,17 +213,21 @@ class WhatsNewWindow(Adw.Window):
             halign=Gtk.Align.CENTER
         )
         support_msg.add_css_class("support-text")
-        
+
         donate_btn = Gtk.Button(label=_("❤ Support Whisp"))
         donate_btn.add_css_class("whisp-support-btn")
         donate_btn.set_halign(Gtk.Align.CENTER)
-        
+
         from whisp.dialogs.about import open_donate_url
         donate_btn.connect("clicked", lambda btn: open_donate_url(self))
-        
+
         support_card.append(support_title)
         support_card.append(support_msg)
         support_card.append(donate_btn)
-        
-        main_box.append(support_card)
+        content_box.append(support_card)
+
+        clamp = Adw.Clamp(maximum_size=520, tightening_threshold=420)
+        clamp.set_child(content_box)
+        scroll.set_child(clamp)
+        main_box.append(scroll)
         self.set_content(main_box)

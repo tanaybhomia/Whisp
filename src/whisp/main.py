@@ -147,8 +147,8 @@ class WhispApp(Adw.Application):
             .whisp-support-card {
                 background: linear-gradient(135deg, #005f76 0%, #10919e 100%);
                 color: #ffffff;
-                padding: 24px 20px;
-                border-radius: 0 0 16px 16px;
+                padding: 18px 20px;
+                border-radius: 14px;
             }
             .whisp-support-card .support-title {
                 font-weight: bold;

@@ -418,6 +418,7 @@ class PreferencesDialog(Adw.PreferencesDialog):
                 "win.bump-note": _("Move Note to Front"),
                 "win.copy-note": _("Copy Note"),
                 "win.export-note": _("Export Note"),
+                "win.attach-file": _("Attach File"),
                 "win.toggle-wysiwyg": _("Toggle WYSIWYG")
             },
             _("Navigation"): {

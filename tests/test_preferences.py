@@ -148,6 +148,7 @@ class TestPreferences(unittest.TestCase):
                 migrated_cfg = cfg_mod.Config()
                 sc = migrated_cfg.get("shortcuts")
                 self.assertEqual(sc["win.search"], ["<Ctrl>o"])
+                self.assertEqual(sc["win.attach-file"], ["<Ctrl><Shift>a"])
                 self.assertEqual(sc["win.find-in-note"], ["<Ctrl>f"])
                 self.assertEqual(sc["win.find-and-replace"], ["<Ctrl>h"])
                 self.assertEqual(sc["win.new-note"], ["<Ctrl>t"])

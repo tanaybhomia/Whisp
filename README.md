@@ -37,6 +37,7 @@ Most note-taking apps force you into a heavy workflow of creating files, managin
 - **Keyboard-Centric Workflow**:
   - `Ctrl+N` to instantly create a new note.
   - `Ctrl+B`, `Ctrl+I`, `Ctrl+U` for quick text formatting.
+  - `Ctrl+Shift+A` (or drag and drop) to attach a file as a link chip (`Ctrl+click` to open).
 - **Performance Focused**: Renders only the most recently active notes to keep startup times fast.
 
 ## Installation

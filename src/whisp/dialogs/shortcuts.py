@@ -144,6 +144,12 @@ SHORTCUTS_XML = """
         <property name="title">Editor Actions</property>
         <child>
           <object class="AdwShortcutsItem">
+            <property name="title">Attach File</property>
+            <property name="action-name">win.attach-file</property>
+          </object>
+        </child>
+        <child>
+          <object class="AdwShortcutsItem">
             <property name="title">Toggle Checkbox</property>
             <property name="action-name">win.toggle-checkbox</property>
           </object>

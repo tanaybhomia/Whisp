@@ -167,6 +167,10 @@ class WhispWindow(Adw.ApplicationWindow):
         export_action.connect("activate", self.on_export_note)
         self.add_action(export_action)
 
+        attach_action = Gio.SimpleAction.new("attach-file", None)
+        attach_action.connect("activate", self.on_attach_file)
+        self.add_action(attach_action)
+
         search_action = Gio.SimpleAction.new("search", None)
         search_action.connect("activate", self.on_search_shortcut)
         self.add_action(search_action)
@@ -398,6 +402,11 @@ class WhispWindow(Adw.ApplicationWindow):
         editor = self.get_current_editor()
         if editor:
             export_note(self, editor, getattr(self, "toast_overlay", None))
+
+    def on_attach_file(self, action=None, param=None):
+        editor = self.get_current_editor()
+        if editor:
+            editor.attach_file()
 
     def on_about(self, action=None, param=None, open_page=None):
         show_about_dialog(self, open_page=open_page)
@@ -1045,6 +1054,7 @@ class WhispWindow(Adw.ApplicationWindow):
                 if hasattr(page, "set_search_highlight"):
                     page.set_search_highlight("")
         if editor:
+            editor.highlighter.refresh_file_links()
             fname = editor.file_path.name
             is_pinned = self.metadata.get(fname, {}).get("pinned", False)
             self._ignore_pin_toggle = True
@@ -1100,8 +1110,10 @@ class WhispWindow(Adw.ApplicationWindow):
         if not self.is_active():
             return
         editor = self.get_current_editor()
-        if editor and getattr(editor, "is_autopaste_active", False):
-            editor.sync_autopaste_from_clipboard()
+        if editor:
+            editor.highlighter.refresh_file_links()
+            if getattr(editor, "is_autopaste_active", False):
+                editor.sync_autopaste_from_clipboard()
 
     def open_overview(self, search_active: bool = False, initial_search: str | None = None):
         if hasattr(self, "overview"):

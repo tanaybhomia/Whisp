@@ -1,12 +1,13 @@
 import os
 import shutil
+import tempfile
 import gettext
 from pathlib import Path
 from typing import cast, TYPE_CHECKING, Any
 
 from gi.repository import Gtk, Adw, Gdk, Gio, GLib, Pango
 from whisp.code_highlighter import DEFAULT_LANGUAGE_OPTIONS
-from whisp.config import config, DATA_DIR, Config
+from whisp.config import config, Config
 from whisp.dialogs.export import export_all_notes
 from whisp.highlighter import MarkdownHighlighter
 
@@ -469,7 +470,7 @@ class PreferencesDialog(Adw.PreferencesDialog):
         storage_page = Adw.PreferencesPage(title=_("Storage"), icon_name="drive-harddisk-symbolic")
         storage_group = Adw.PreferencesGroup(title=_("Data Location"))
         
-        row = Adw.ActionRow(title=_("Notes Directory"), subtitle=str(DATA_DIR))
+        row = Adw.ActionRow(title=_("Notes Directory"), subtitle=str(config.data_dir))
         
         box = Gtk.Box(spacing=6)
         box.set_valign(Gtk.Align.CENTER)
@@ -755,11 +756,10 @@ class PreferencesDialog(Adw.PreferencesDialog):
         dialog.select_folder(self.parent_window, None, self.on_folder_selected, row)
 
     def migrate_to_dir(self, new_dir, row):
-        global DATA_DIR
-        if new_dir == DATA_DIR:
+        old_dir = config.data_dir
+        if new_dir == old_dir:
             return
             
-        old_dir = DATA_DIR
         new_dir.mkdir(parents=True, exist_ok=True)
         
         try:
@@ -777,8 +777,14 @@ class PreferencesDialog(Adw.PreferencesDialog):
                                 old_data = json.loads(item.read_text(encoding='utf-8'))
                                 new_data = json.loads(new_meta.read_text(encoding='utf-8'))
                                 new_data.update(old_data)
-                                new_meta.write_text(json.dumps(new_data), encoding='utf-8')
-                                item.unlink()
+                                # Both paths can be the same file (e.g. a Flatpak portal path and
+                                # the real path), so remove the old one before the merged one lands
+                                merged = new_dir / ".metadata.json.tmp"
+                                merged.write_text(json.dumps(new_data), encoding='utf-8')
+                                try:
+                                    item.unlink()
+                                finally:
+                                    merged.replace(new_meta)
                             except Exception:
                                 pass
                         else:
@@ -790,15 +796,15 @@ class PreferencesDialog(Adw.PreferencesDialog):
         except Exception as e:
             print(f"Migration error: {e}")
 
-        import whisp.config as whisp_config
         config.data_dir = new_dir
-        whisp_config.DATA_DIR = new_dir
-        whisp_config.TRASH_DIR = new_dir / ".trash"
-        DATA_DIR = new_dir
-        row.set_subtitle(str(DATA_DIR))
+        row.set_subtitle(str(new_dir))
         
+        # The last deleted note belongs to the old directory, so undo must not restore it here
+        self.parent_window.last_deleted_file = None
+        self.parent_window.last_deleted_index = None
+
         self.parent_window.metadata = {}
-        meta_file = DATA_DIR / "metadata.json"
+        meta_file = new_dir / "metadata.json"
         if meta_file.exists():
             import json
             try:
@@ -815,6 +821,14 @@ class PreferencesDialog(Adw.PreferencesDialog):
             folder = dialog.select_folder_finish(result)
             if folder:
                 new_dir = Path(folder.get_path())
+                # A Flatpak sandbox may not see the chosen folder. Creating it would move
+                # the notes to a temporary place that is gone when Whisp exits
+                try:
+                    with tempfile.TemporaryFile(dir=new_dir):
+                        pass
+                except OSError:
+                    self.add_toast(Adw.Toast.new(_("Whisp cannot access this folder")))
+                    return
                 self.migrate_to_dir(new_dir, row)
         except GLib.Error:
             pass

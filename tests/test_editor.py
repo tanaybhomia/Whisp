@@ -527,15 +527,15 @@ class TestEditor(unittest.TestCase):
     def test_cleanup_abandoned_empty_notes_protects_external_file(self):
         import tempfile
         from pathlib import Path
-        from whisp.config import DATA_DIR
+        from whisp.config import config
         # External txt file
         with tempfile.NamedTemporaryFile(suffix=".txt", mode="w+", delete=False, encoding="utf-8") as f:
             f.write("")
             ext_path = Path(f.name)
 
         # Internal Whisp file
-        DATA_DIR.mkdir(parents=True, exist_ok=True)
-        int_path = DATA_DIR / "temp_empty_test_note.md"
+        config.data_dir.mkdir(parents=True, exist_ok=True)
+        int_path = config.data_dir / "temp_empty_test_note.md"
         int_path.write_text("", encoding="utf-8")
 
         try:
@@ -553,7 +553,7 @@ class TestEditor(unittest.TestCase):
             # External file must NOT be unlinked
             self.assertTrue(ext_path.exists(), "External .txt file should never be unlinked by cleanup")
             # Internal file must be unlinked
-            self.assertFalse(int_path.exists(), "Internal note in DATA_DIR should be unlinked when empty")
+            self.assertFalse(int_path.exists(), "Internal note in the notes directory should be unlinked when empty")
         finally:
             if ext_path.exists():
                 ext_path.unlink()

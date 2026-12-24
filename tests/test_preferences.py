@@ -212,5 +212,117 @@ class TestPreferences(unittest.TestCase):
                 config.config_data["data_dir"] = orig_data_dir
 
 
+class TestNotesDirectoryChange(unittest.TestCase):
+    """Change the notes directory of a real window and check the notes on disk and on screen."""
+
+    @classmethod
+    def setUpClass(cls):
+        Adw.init()
+
+    def setUp(self):
+        import tempfile
+        from pathlib import Path
+
+        tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(tmpdir.cleanup)
+        self.old_dir = Path(tmpdir.name) / "old"
+        self.new_dir = Path(tmpdir.name) / "new"
+        self.old_dir.mkdir()
+        self.new_dir.mkdir()
+
+        self.addCleanup(setattr, config, "data_dir", config.data_dir)
+        self.addCleanup(config.set, "first_run", config.get("first_run"))
+        config.set("first_run", False)
+
+    def open_window(self, data_dir):
+        from whisp.window import WhispWindow
+
+        config.data_dir = data_dir
+        window = WhispWindow()
+        self.addCleanup(window.destroy)
+        window.load_notes()
+        return window
+
+    def shown_notes(self, window):
+        pages = [window.carousel.get_nth_page(i) for i in range(window.carousel.get_n_pages())]
+        return {page.file_path for page in pages if not page.is_empty()}
+
+    def test_window_uses_new_directory(self):
+        (self.old_dir / "moved.md").write_text("# Moved", encoding="utf-8")
+        (self.new_dir / "existing.md").write_text("# Existing", encoding="utf-8")
+        window = self.open_window(self.old_dir)
+
+        PreferencesDialog(window).migrate_to_dir(self.new_dir, MagicMock())
+
+        self.assertEqual(self.shown_notes(window), {self.new_dir / "moved.md", self.new_dir / "existing.md"})
+
+        window.save_metadata()
+        self.assertTrue((self.new_dir / "metadata.json").exists())
+        self.assertFalse((self.old_dir / "metadata.json").exists())
+
+        window.perform_delete_file(self.new_dir / "existing.md")
+        self.assertTrue((self.new_dir / ".trash" / "existing.md").exists())
+        self.assertFalse((self.old_dir / ".trash").exists())
+
+    def test_same_directory_through_another_path_keeps_metadata(self):
+        import json
+
+        alias = self.old_dir.parent / "alias"
+        alias.symlink_to(self.new_dir)
+        metadata = {"note.md": {"pinned": True}}
+        (self.new_dir / "note.md").write_text("# Note", encoding="utf-8")
+        (self.new_dir / "metadata.json").write_text(json.dumps(metadata), encoding="utf-8")
+        window = self.open_window(alias)
+
+        PreferencesDialog(window).migrate_to_dir(self.new_dir, MagicMock())
+
+        self.assertEqual(sorted(p.name for p in self.new_dir.iterdir()), ["metadata.json", "note.md"])
+        self.assertEqual(json.loads((self.new_dir / "metadata.json").read_text(encoding="utf-8")), metadata)
+        self.assertEqual(window.metadata, metadata)
+
+    def test_undo_delete_does_not_touch_the_new_directory(self):
+        for name in ("deleted.md", "kept.md"):
+            (self.old_dir / name).write_text("# Old", encoding="utf-8")
+        live_note = self.new_dir / "deleted.md"
+        live_note.write_text("# New", encoding="utf-8")
+        window = self.open_window(self.old_dir)
+        window.perform_delete_file(self.old_dir / "deleted.md")
+
+        PreferencesDialog(window).migrate_to_dir(self.new_dir, MagicMock())
+        window.on_undo_delete()
+
+        self.assertEqual(live_note.read_text(encoding="utf-8"), "# New")
+
+    def test_search_lists_notes_of_the_new_directory(self):
+        from whisp.search_popover import NoteSearchPopover
+
+        (self.new_dir / "note.md").write_text("# Note", encoding="utf-8")
+        window = self.open_window(self.old_dir)
+        popover = NoteSearchPopover(window)
+
+        PreferencesDialog(window).migrate_to_dir(self.new_dir, MagicMock())
+        popover.populate_note_list()
+
+        self.assertEqual(popover.note_listbox.get_row_at_index(0).file_path, self.new_dir / "note.md")
+
+    def test_folder_that_whisp_cannot_see_is_refused(self):
+        note = self.old_dir / "note.md"
+        note.write_text("# Note", encoding="utf-8")
+        window = self.open_window(self.old_dir)
+        hidden_dir = self.new_dir / "hidden"
+        file_dialog = MagicMock()
+        file_dialog.select_folder_finish.return_value.get_path.return_value = str(hidden_dir)
+
+        PreferencesDialog(window).on_folder_selected(file_dialog, None, MagicMock())
+
+        self.assertTrue(note.exists())
+        self.assertFalse(hidden_dir.exists())
+        self.assertEqual(config.data_dir, self.old_dir)
+
+        file_dialog.select_folder_finish.return_value.get_path.return_value = str(self.new_dir)
+        PreferencesDialog(window).on_folder_selected(file_dialog, None, MagicMock())
+        self.assertTrue((self.new_dir / "note.md").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

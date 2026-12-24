@@ -3,7 +3,7 @@ import re
 from pathlib import Path
 from typing import cast, Any, TYPE_CHECKING
 from gi.repository import Gtk, GLib, Pango
-from whisp.config import DATA_DIR
+from whisp.config import config
 from whisp.notes import NoteIndex
 from whisp.editor import NoteEditor
 
@@ -142,7 +142,7 @@ class NoteSearchPopover(Gtk.Popover):
             self.note_listbox.remove(child)
 
         search_text = search_text.lower()
-        files = sorted(DATA_DIR.glob("*.md"), key=lambda f: os.path.getmtime(f) if f.exists() else 0, reverse=True)
+        files = sorted(config.data_dir.glob("*.md"), key=lambda f: os.path.getmtime(f) if f.exists() else 0, reverse=True)
         self._row_iter = self._iter_row_descriptors(files, search_text)
         self._render_next_page()
 

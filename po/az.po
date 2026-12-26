@@ -1,0 +1,1180 @@
+# Azerbaijani translation for whisp.
+# Copyright (C) 2026 whisp's COPYRIGHT HOLDER
+# This file is distributed under the same license as the whisp package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+# Ramal Rahimov <jhonaluman@gmail.com>, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: whisp main\n"
+"Report-Msgid-Bugs-To: https://github.com/tanaybhomia/Whisp/issues\n"
+"POT-Creation-Date: 2026-12-16 01:46+0000\n"
+"PO-Revision-Date: 2026-12-26 19:39+0300\n"
+"Last-Translator: Ramal Rahimov <jhonaluman@gmail.com>\n"
+"Language-Team: Azerbaijan Linux Community <https://azelinux.com>\n"
+"Language: az\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: data/io.github.tanaybhomia.Whisp.desktop.in:2
+msgid "Whisp"
+msgstr "Whisp"
+
+#: data/io.github.tanaybhomia.Whisp.desktop.in:3
+msgid "Note Taker"
+msgstr "Qeyd tətbiqi"
+
+#: data/io.github.tanaybhomia.Whisp.desktop.in:4
+msgid "A minimalist note taking widget application"
+msgstr "Minimalist qeyd götürmə tətbiqi"
+
+#: data/io.github.tanaybhomia.Whisp.desktop.in:10
+msgid "notes;markdown;notepad;mobile;touch;"
+msgstr "qeydlər;bloknot;notes;markdown;notepad;mobile;touch;"
+
+#: src/whisp/dialogs/about.py:159
+msgid "translator-credits"
+msgstr "Ramal Rahimov <jhonaluman@gmail.com>, 2026"
+
+#: src/whisp/dialogs/about.py:172
+msgid "Icon by"
+msgstr "Nişanın müəllifi"
+
+#: src/whisp/dialogs/about.py:178
+msgid "Deep Dive"
+msgstr "Dərindən tanış ol"
+
+#: src/whisp/dialogs/about.py:179
+msgid "Stay focused with strict limits"
+msgstr "Sərt hədlərlə diqqətinizi cəmləyin"
+
+#: src/whisp/dialogs/about.py:182
+msgid "Manual"
+msgstr "Təlimat"
+
+#: src/whisp/dialogs/about.py:183
+msgid "Translate"
+msgstr "Tərcümə et"
+
+#: src/whisp/dialogs/about.py:184
+msgid "Donate"
+msgstr "İanə et"
+
+#: src/whisp/dialogs/export.py:147 src/whisp/dialogs/preferences.py:420 src/whisp/window.py:276
+msgid "Export Note"
+msgstr "Qeydi ixrac et"
+
+#: src/whisp/dialogs/export.py:157
+msgid "Markdown File"
+msgstr "Markdown faylı"
+
+#: src/whisp/dialogs/export.py:175
+msgid "Note exported successfully"
+msgstr "Qeyd uğurla ixrac edildi"
+
+#: src/whisp/dialogs/export.py:194
+msgid "No notes to export"
+msgstr "İxrac ediləcək qeyd yoxdur"
+
+#: src/whisp/dialogs/export.py:198 src/whisp/dialogs/preferences.py:494
+msgid "Export All Notes"
+msgstr "Bütün qeydləri ixrac et"
+
+#: src/whisp/dialogs/export.py:203
+msgid "ZIP Archive"
+msgstr "ZIP arxivi"
+
+#: src/whisp/dialogs/export.py:222
+#, python-brace-format
+msgid "Exported {count} note"
+msgid_plural "Exported {count} notes"
+msgstr[0] "{count} qeyd ixrac edildi"
+msgstr[1] "{count} qeyd ixrac edildi"
+
+#: src/whisp/dialogs/export.py:230 src/whisp/dialogs/export.py:233
+msgid "Failed to export notes"
+msgstr "Qeydləri ixrac etmək mümkün olmadı"
+
+#: src/whisp/dialogs/preferences.py:24
+msgid "Blank"
+msgstr "Boş"
+
+#: src/whisp/dialogs/preferences.py:25
+msgid "Dotted"
+msgstr "Nöqtəli"
+
+#: src/whisp/dialogs/preferences.py:26
+msgid "Grid"
+msgstr "Tor"
+
+#: src/whisp/dialogs/preferences.py:27
+msgid "Large Grid"
+msgstr "Böyük tor"
+
+#. --- Appearance Page ---
+#: src/whisp/dialogs/preferences.py:66
+msgid "Appearance"
+msgstr "Görünüş"
+
+#. Appearance Group
+#: src/whisp/dialogs/preferences.py:69
+msgid "Text"
+msgstr "Mətn"
+
+#: src/whisp/dialogs/preferences.py:70
+msgid "Editor Font"
+msgstr "Redaktorun şrifti"
+
+#: src/whisp/dialogs/preferences.py:88
+msgid "System Default"
+msgstr "Sistemin standartı"
+
+#. Theme Snippets Group (Live Preview Card + Compact 1-Row Selector)
+#: src/whisp/dialogs/preferences.py:109
+msgid "Preview"
+msgstr "Önbaxış"
+
+#. Line Spacing
+#: src/whisp/dialogs/preferences.py:163
+msgid "Line Spacing"
+msgstr "Sətir aralığı"
+
+#. --- Behavior Page ---
+#: src/whisp/dialogs/preferences.py:183
+msgid "Behavior"
+msgstr "Davranış"
+
+#. Behavior Group
+#: src/whisp/dialogs/preferences.py:186
+msgid "Workflow"
+msgstr "İş axını"
+
+#: src/whisp/dialogs/preferences.py:189
+msgid "WYSIWYG Scope"
+msgstr "WYSIWYG əhatəsi"
+
+#: src/whisp/dialogs/preferences.py:190
+msgid "Apply Live Formatting globally to all notes, or remember it per note."
+msgstr "Canlı formatlamanı bütün qeydlərə tətbiq et və ya hər qeyd üçün ayrıca yadda saxla."
+
+#: src/whisp/dialogs/preferences.py:192
+msgid "Global"
+msgstr "Ümumi"
+
+#: src/whisp/dialogs/preferences.py:192
+msgid "Per Note"
+msgstr "Hər qeyd üçün"
+
+#: src/whisp/dialogs/preferences.py:205
+msgid "Default Code Language"
+msgstr "Standart kod dili"
+
+#: src/whisp/dialogs/preferences.py:206
+msgid "Applied when a code block or code note has no language"
+msgstr "Kod blokunun və ya kod qeydinin dili olmayanda tətbiq edilir"
+
+#: src/whisp/dialogs/preferences.py:219
+msgid "Startup Behavior"
+msgstr "Başlanğıc davranışı"
+
+#: src/whisp/dialogs/preferences.py:220
+msgid "Restore last active note"
+msgstr "Son aktiv qeydi bərpa et"
+
+#: src/whisp/dialogs/preferences.py:220
+msgid "Start with empty note"
+msgstr "Boş qeydlə başla"
+
+#: src/whisp/dialogs/preferences.py:233
+msgid "Auto-Archive Inactive Notes"
+msgstr "Qeyri-aktiv qeydləri avtomatik arxivlə"
+
+#: src/whisp/dialogs/preferences.py:234
+msgid "Notes are not deleted. They are simply hidden from the app to reduce clutter, but remain fully searchable via Ctrl+O."
+msgstr "Qeydlər silinmir. Qarışıqlığı azaltmaq üçün sadəcə tətbiqdə gizlədilir, amma Ctrl+O ilə tam axtarıla bilir."
+
+#: src/whisp/dialogs/preferences.py:236
+msgid "Never"
+msgstr "Heç vaxt"
+
+#: src/whisp/dialogs/preferences.py:236
+msgid "1 Week"
+msgstr "1 həftə"
+
+#: src/whisp/dialogs/preferences.py:236
+msgid "1 Month"
+msgstr "1 ay"
+
+#: src/whisp/dialogs/preferences.py:236
+msgid "1 Year"
+msgstr "1 il"
+
+#: src/whisp/dialogs/preferences.py:255
+msgid "Max Carousel Size"
+msgstr "Karuselin maksimum ölçüsü"
+
+#: src/whisp/dialogs/preferences.py:256
+msgid "Limit the number of notes loaded into the swipable carousel. Older notes remain fully searchable."
+msgstr "Sürüşdürülən karuselə yüklənən qeydlərin sayını məhdudlaşdır. Köhnə qeydlər yenə də tam axtarıla bilir."
+
+#: src/whisp/dialogs/preferences.py:258
+msgid "10 Notes"
+msgstr "10 qeyd"
+
+#: src/whisp/dialogs/preferences.py:258
+msgid "25 Notes"
+msgstr "25 qeyd"
+
+#: src/whisp/dialogs/preferences.py:258
+msgid "50 Notes"
+msgstr "50 qeyd"
+
+#: src/whisp/dialogs/preferences.py:258
+msgid "Unlimited"
+msgstr "Məhdudiyyətsiz"
+
+#: src/whisp/dialogs/preferences.py:277
+msgid "Confirm Before Deleting"
+msgstr "Silməzdən əvvəl təsdiqlə"
+
+#: src/whisp/dialogs/preferences.py:278
+msgid "Ask for confirmation when deleting a note"
+msgstr "Qeyd silinəndə təsdiq soruş"
+
+#: src/whisp/dialogs/preferences.py:289
+msgid "Show Command Confirmations"
+msgstr "Əmr təsdiqlərini göstər"
+
+#: src/whisp/dialogs/preferences.py:290
+msgid "Display a small confirmation message when you use a text manipulation command"
+msgstr "Mətni dəyişən əmrdən istifadə edəndə kiçik təsdiq mesajı göstər"
+
+#: src/whisp/dialogs/preferences.py:305
+msgid "Enable Slate Mode on Startup"
+msgstr "Başlanğıcda lövhə rejimini aktivləşdir"
+
+#: src/whisp/dialogs/preferences.py:306
+msgid "Always launch Whisp directly into Slate Mode"
+msgstr "Whisp-i həmişə birbaşa lövhə rejimində işə sal"
+
+#. --- Links Group ---
+#: src/whisp/dialogs/preferences.py:323
+msgid "Links"
+msgstr "Keçidlər"
+
+#: src/whisp/dialogs/preferences.py:326
+msgid "Shorten Long Links Automatically"
+msgstr "Uzun keçidləri avtomatik qısalt"
+
+#: src/whisp/dialogs/preferences.py:327
+msgid "Visually trim long URLs while preserving the full link underneath"
+msgstr "Tam keçidi saxlamaqla uzun URL-ləri görünüşdə qısalt"
+
+#: src/whisp/dialogs/preferences.py:338
+msgid "Detect and Highlight Links"
+msgstr "Keçidləri aşkarla və vurğula"
+
+#: src/whisp/dialogs/preferences.py:339
+msgid "Highlight web links and allow opening them with Ctrl+Click"
+msgstr "Veb keçidləri vurğula və Ctrl+Klik ilə açmağa icazə ver"
+
+#. --- Running Group ---
+#: src/whisp/dialogs/preferences.py:353
+msgid "Running"
+msgstr "İşləyir"
+
+#: src/whisp/dialogs/preferences.py:356 src/whisp/dialogs/preferences.py:889
+msgid "Keep Running in Background"
+msgstr "Arxa planda işləməyə davam et"
+
+#: src/whisp/dialogs/preferences.py:357
+msgid "Hides the application when closed instead of terminating"
+msgstr "Tətbiqi bağlayanda sonlandırmaq əvəzinə gizlədir"
+
+#: src/whisp/dialogs/preferences.py:368 src/whisp/dialogs/preferences.py:900
+msgid "Run on Startup"
+msgstr "Sistemlə birlikdə başlat"
+
+#: src/whisp/dialogs/preferences.py:369
+msgid "Automatically launch the application when you log in"
+msgstr "Sistemə daxil olanda tətbiqi avtomatik işə sal"
+
+#: src/whisp/dialogs/preferences.py:380
+msgid "Start Hidden"
+msgstr "Gizli başlat"
+
+#: src/whisp/dialogs/preferences.py:381
+msgid "Launch in the background without opening a window"
+msgstr "Pəncərə açmadan arxa planda işə sal"
+
+#. --- Shortcuts Page ---
+#: src/whisp/dialogs/preferences.py:396
+msgid "Shortcuts"
+msgstr "Qısayollar"
+
+#: src/whisp/dialogs/preferences.py:403
+msgid "Application"
+msgstr "Tətbiq"
+
+#: src/whisp/dialogs/preferences.py:404 src/whisp/overview.py:92
+msgid "New Note"
+msgstr "Yeni qeyd"
+
+#: src/whisp/dialogs/preferences.py:405
+msgid "Notes Overview"
+msgstr "Qeydlərin icmalı"
+
+#: src/whisp/dialogs/preferences.py:406
+msgid "Find in Current Note"
+msgstr "Cari qeyddə tap"
+
+#: src/whisp/dialogs/preferences.py:407
+msgid "Find and Replace"
+msgstr "Tap və əvəz et"
+
+#: src/whisp/dialogs/preferences.py:408 src/whisp/window.py:281
+msgid "Preferences"
+msgstr "Seçimlər"
+
+#: src/whisp/dialogs/preferences.py:409
+msgid "Show Shortcuts"
+msgstr "Qısayolları göstər"
+
+#: src/whisp/dialogs/preferences.py:410
+msgid "Toggle Slate Mode"
+msgstr "Lövhə rejimini aç/bağla"
+
+#: src/whisp/dialogs/preferences.py:411
+msgid "Quit Application"
+msgstr "Tətbiqdən çıx"
+
+#: src/whisp/dialogs/preferences.py:413
+msgid "Note Management"
+msgstr "Qeydlərin idarə edilməsi"
+
+#: src/whisp/dialogs/preferences.py:414
+msgid "Toggle Checkbox"
+msgstr "Bayrağı aç/bağla"
+
+#: src/whisp/dialogs/preferences.py:415 src/whisp/window.py:237
+msgid "Delete Note"
+msgstr "Qeydi sil"
+
+#: src/whisp/dialogs/preferences.py:416
+msgid "Undo Delete"
+msgstr "Silməni geri qaytar"
+
+#: src/whisp/dialogs/preferences.py:417 src/whisp/window.py:251
+msgid "Pin Note"
+msgstr "Qeydi bərkit"
+
+#: src/whisp/dialogs/preferences.py:418
+msgid "Move Note to Front"
+msgstr "Qeydi önə köçür"
+
+#: src/whisp/dialogs/preferences.py:419
+msgid "Copy Note"
+msgstr "Qeydi kopyala"
+
+#: src/whisp/dialogs/preferences.py:421
+msgid "Toggle WYSIWYG"
+msgstr "WYSIWYG-i aç/bağla"
+
+#: src/whisp/dialogs/preferences.py:423
+msgid "Navigation"
+msgstr "Naviqasiya"
+
+#: src/whisp/dialogs/preferences.py:424
+msgid "Previous Note"
+msgstr "Əvvəlki qeyd"
+
+#: src/whisp/dialogs/preferences.py:425
+msgid "Next Note"
+msgstr "Növbəti qeyd"
+
+#: src/whisp/dialogs/preferences.py:426
+msgid "First Note"
+msgstr "Birinci qeyd"
+
+#: src/whisp/dialogs/preferences.py:427
+msgid "Last Note"
+msgstr "Sonuncu qeyd"
+
+#: src/whisp/dialogs/preferences.py:441
+msgid "Disabled"
+msgstr "Deaktivdir"
+
+#: src/whisp/dialogs/preferences.py:452 src/whisp/dialogs/preferences.py:478
+msgid "Reset to Default"
+msgstr "Standarta qaytar"
+
+#. --- Storage Page ---
+#: src/whisp/dialogs/preferences.py:469
+msgid "Storage"
+msgstr "Yaddaş sahəsi"
+
+#: src/whisp/dialogs/preferences.py:470
+msgid "Data Location"
+msgstr "Verilənlərin yeri"
+
+#: src/whisp/dialogs/preferences.py:472
+msgid "Notes Directory"
+msgstr "Qeydlər kataloqu"
+
+#: src/whisp/dialogs/preferences.py:482
+msgid "Change…"
+msgstr "Dəyiş…"
+
+#: src/whisp/dialogs/preferences.py:492
+msgid "Export"
+msgstr "İxrac et"
+
+#: src/whisp/dialogs/preferences.py:495
+msgid "Save all current notes as a ZIP archive, with pinned notes in a separate folder"
+msgstr "Bütün cari qeydləri ZIP arxivi kimi saxla, bərkidilmiş qeydlər ayrıca qovluqda olsun"
+
+#: src/whisp/dialogs/preferences.py:497
+msgid "Export…"
+msgstr "İxrac et…"
+
+#: src/whisp/dialogs/preferences.py:664
+msgid "Set Shortcut"
+msgstr "Qısayol təyin et"
+
+#: src/whisp/dialogs/preferences.py:665
+#, python-brace-format
+msgid "Recording Shortcut for <b>{}</b>"
+msgstr "<b>{}</b> üçün qısayol yazılır"
+
+#: src/whisp/dialogs/preferences.py:674
+msgid "<span foreground='gray' size='small'>press backspace to disable</span>"
+msgstr "<span foreground='gray' size='small'>deaktivləşdirmək üçün backspace basın</span>"
+
+#: src/whisp/dialogs/preferences.py:693 src/whisp/dialogs/preferences.py:984 src/whisp/overview.py:1325 src/whisp/window.py:933
+msgid "Cancel"
+msgstr "İmtina et"
+
+#: src/whisp/dialogs/preferences.py:731
+msgid "This shortcut is already in use"
+msgstr "Bu qısayol artıq istifadə olunur"
+
+#: src/whisp/dialogs/preferences.py:754
+msgid "Select Notes Directory"
+msgstr "Qeydlər kataloqunu seçin"
+
+#: src/whisp/dialogs/preferences.py:890
+msgid "Hide Whisp instead of quitting when closed"
+msgstr "Bağlayanda Whisp-dən çıxmaq əvəzinə onu gizlət"
+
+#: src/whisp/dialogs/preferences.py:901
+msgid "Keep reminders active after a reboot"
+msgstr "Yenidən başlatmadan sonra xatırlatmaları aktiv saxla"
+
+#: src/whisp/dialogs/preferences.py:934 src/whisp/dialogs/preferences.py:965
+msgid "Keep Whisp Running in Background?"
+msgstr "Whisp arxa planda işləməyə davam etsin?"
+
+#: src/whisp/dialogs/preferences.py:935
+msgid "Reminders can only notify you after closing Whisp when background mode is turned on."
+msgstr "Whisp bağlanandan sonra xatırlatmalar yalnız arxa plan rejimi açıq olanda sizə bildirə bilər."
+
+#: src/whisp/dialogs/preferences.py:941
+msgid "Done"
+msgstr "Hazırdır"
+
+#: src/whisp/dialogs/preferences.py:966
+msgid "You have active reminders set. Closing Whisp without background mode will stop notifications until you open it again."
+msgstr "Aktiv xatırlatmalarınız var. Whisp-i arxa plan rejimi olmadan bağlasanız, onu yenidən açana qədər bildirişlər dayanacaq."
+
+#: src/whisp/dialogs/preferences.py:971
+msgid "Hide to Background"
+msgstr "Arxa plana gizlət"
+
+#: src/whisp/dialogs/preferences.py:974 src/whisp/dialogs/preferences.py:985
+msgid "Quit Anyway"
+msgstr "Yenə də çıx"
+
+#: src/whisp/dialogs/whats_new.py:52
+#, python-brace-format
+msgid "Released {date}"
+msgstr "Buraxılıb: {date}"
+
+#: src/whisp/dialogs/whats_new.py:54
+msgid "Updates since your last visit"
+msgstr "Son girişinizdən sonrakı yeniliklər"
+
+#: src/whisp/dialogs/whats_new.py:134
+msgid "New Features"
+msgstr "Yeni imkanlar"
+
+#: src/whisp/dialogs/whats_new.py:150
+msgid "Bug Fixes"
+msgstr "Xəta düzəlişləri"
+
+#: src/whisp/dialogs/whats_new.py:170
+msgid "<span size='small' foreground='gray'>Thanks for reading, and have a great day!</span>"
+msgstr "<span size='small' foreground='gray'>Oxuduğunuz üçün təşəkkürlər, gününüz xoş keçsin!</span>"
+
+#: src/whisp/dialogs/whats_new.py:178
+msgid "Full Release Notes ↗"
+msgstr "Tam buraxılış qeydləri ↗"
+
+#: src/whisp/dialogs/whats_new.py:200
+msgid "This release was made possible by users like you!"
+msgstr "Bu buraxılış sizin kimi istifadəçilərin sayəsində mümkün oldu!"
+
+#: src/whisp/dialogs/whats_new.py:209
+msgid "I love making Whisp, but I cannot do it alone. Help support further development by donating."
+msgstr "Whisp hazırlamağı çox sevirəm, amma bunu təkbaşına edə bilmərəm. İanə edərək gələcək inkişafa dəstək olun."
+
+#: src/whisp/dialogs/whats_new.py:217
+msgid "❤ Support Whisp"
+msgstr "❤ Whisp-ə dəstək ol"
+
+#: src/whisp/editor.py:517 src/whisp/editor.py:544
+msgid "Code copied"
+msgstr "Kod kopyalandı"
+
+#: src/whisp/editor.py:658
+msgid "Copy code"
+msgstr "Kodu kopyala"
+
+#: src/whisp/editor.py:675
+#, python-brace-format
+msgid "Reminder: {due}"
+msgstr "Xatırlatma: {due}"
+
+#: src/whisp/editor.py:757
+msgid "Reminder deactivated"
+msgstr "Xatırlatma söndürüldü"
+
+#: src/whisp/editor.py:757
+#, python-brace-format
+msgid "{n} reminders deactivated"
+msgstr "{n} xatırlatma söndürüldü"
+
+#. Translators: Keep the syntax examples "at 6pm" and "tomorrow" in English; the reminder parser only recognizes English time expressions.
+#: src/whisp/editor.py:773
+msgid "Add a time (e.g. at 6pm, tomorrow) to set reminder"
+msgstr "Xatırlatma qurmaq üçün vaxt əlavə edin (məs. at 6pm, tomorrow)"
+
+#: src/whisp/editor.py:787
+#, python-brace-format
+msgid "Reminder updated for {time}"
+msgstr "Xatırlatma {time} vaxtına yeniləndi"
+
+#: src/whisp/editor.py:789
+#, python-brace-format
+msgid "Reminder set for {time}"
+msgstr "Xatırlatma {time} vaxtına quruldu"
+
+#: src/whisp/editor.py:1125
+msgid "Toggle AutoPaste clipboard collector"
+msgstr "AutoPaste mübadilə buferi yığıcısını aç/bağla"
+
+#: src/whisp/editor.py:1126
+msgid "Insert word count of current note"
+msgstr "Cari qeyddəki söz sayını daxil et"
+
+#: src/whisp/editor.py:1127 src/whisp/editor.py:1131
+msgid "Current date"
+msgstr "Cari tarix"
+
+#: src/whisp/editor.py:1128 src/whisp/editor.py:1132
+msgid "Date offset (+/- days)"
+msgstr "Tarix fərqi (+/- gün)"
+
+#: src/whisp/editor.py:1129
+msgid "Tomorrow's date"
+msgstr "Sabahın tarixi"
+
+#: src/whisp/editor.py:1130
+msgid "Yesterday's date"
+msgstr "Dünənin tarixi"
+
+#: src/whisp/editor.py:1133
+msgid "Current date and time"
+msgstr "Cari tarix və vaxt"
+
+#: src/whisp/editor.py:1134 src/whisp/editor.py:1135
+msgid "Current time"
+msgstr "Cari vaxt"
+
+#: src/whisp/editor.py:1136
+msgid "Random numbers"
+msgstr "Təsadüfi rəqəmlər"
+
+#: src/whisp/editor.py:1137
+msgid "Random letters"
+msgstr "Təsadüfi hərflər"
+
+#: src/whisp/editor.py:1138
+msgid "Random alphanumeric"
+msgstr "Təsadüfi hərf-rəqəm"
+
+#: src/whisp/editor.py:1139
+msgid "Insert a random inspirational quote"
+msgstr "Təsadüfi ilhamverici sitat daxil et"
+
+#: src/whisp/editor.py:1140
+msgid "Open a random Wikipedia page"
+msgstr "Təsadüfi Vikipediya səhifəsi aç"
+
+#: src/whisp/editor.py:1141
+msgid "Ask the Magic 8-Ball"
+msgstr "Sehrli 8 topundan soruş"
+
+#: src/whisp/editor.py:1142
+msgid "Insert standard placeholder text"
+msgstr "Standart yertutan mətn daxil et"
+
+#: src/whisp/editor.py:1143
+msgid "Generate a secure 16-char password"
+msgstr "16 simvollu təhlükəsiz şifrə yarat"
+
+#: src/whisp/editor.py:1144
+msgid "Generate a standard developer UUID"
+msgstr "Standart tərtibatçı UUID-si yarat"
+
+#: src/whisp/editor.py:1145
+msgid "Roll a 20-sided die"
+msgstr "20 üzlü zər at"
+
+#: src/whisp/editor.py:1146
+msgid "Roll a d20 die"
+msgstr "d20 zəri at"
+
+#: src/whisp/editor.py:1147
+msgid "Roll 4 d6 dice"
+msgstr "4 ədəd d6 zəri at"
+
+#: src/whisp/editor.py:1148
+msgid "Convert document to uppercase"
+msgstr "Sənədi böyük hərflərə çevir"
+
+#: src/whisp/editor.py:1149
+msgid "Convert document to lowercase"
+msgstr "Sənədi kiçik hərflərə çevir"
+
+#: src/whisp/editor.py:1150
+msgid "Convert document to sentence case"
+msgstr "Sənədi cümlə registrinə çevir"
+
+#: src/whisp/editor.py:1151
+msgid "Convert document to title case"
+msgstr "Sənədi başlıq registrinə çevir"
+
+#: src/whisp/editor.py:1152
+msgid "Capitalize first letter"
+msgstr "Birinci hərfi böyük et"
+
+#: src/whisp/editor.py:1153
+msgid "Strip surrounding quotes"
+msgstr "Ətrafdakı dırnaqları sil"
+
+#: src/whisp/editor.py:1154
+msgid "Add text to the end of every line"
+msgstr "Hər sətrin sonuna mətn əlavə et"
+
+#: src/whisp/editor.py:1155
+msgid "Add text to the beginning of every line"
+msgstr "Hər sətrin əvvəlinə mətn əlavə et"
+
+#: src/whisp/editor.py:1156
+msgid "Find and replace text"
+msgstr "Mətni tap və əvəz et"
+
+#: src/whisp/editor.py:1157
+msgid "Sort lines alphabetically"
+msgstr "Sətirləri əlifba sırası ilə sırala"
+
+#: src/whisp/editor.py:1158
+msgid "Sort lines by first number"
+msgstr "Sətirləri birinci ədədə görə sırala"
+
+#: src/whisp/editor.py:1159
+msgid "Reverse line order"
+msgstr "Sətirlərin sırasını tərsinə çevir"
+
+#: src/whisp/editor.py:1160
+msgid "Remove empty lines"
+msgstr "Boş sətirləri sil"
+
+#: src/whisp/editor.py:1161
+msgid "Remove lines containing text"
+msgstr "Mətni ehtiva edən sətirləri sil"
+
+#: src/whisp/editor.py:1162
+msgid "Remove lines not containing text"
+msgstr "Mətni ehtiva etməyən sətirləri sil"
+
+#: src/whisp/editor.py:1163
+msgid "Keep only lines containing text"
+msgstr "Yalnız mətni ehtiva edən sətirləri saxla"
+
+#: src/whisp/editor.py:1164
+msgid "Keep only lines not containing text"
+msgstr "Yalnız mətni ehtiva etməyən sətirləri saxla"
+
+#: src/whisp/editor.py:1165
+msgid "Trim whitespace from all lines"
+msgstr "Bütün sətirlərdən baş və son boşluqları sil"
+
+#: src/whisp/editor.py:1166
+msgid "Remove duplicate lines"
+msgstr "Təkrar sətirləri sil"
+
+#: src/whisp/editor.py:1167
+msgid "Find and group duplicate lines"
+msgstr "Təkrar sətirləri tap və qruplaşdır"
+
+#: src/whisp/editor.py:1168
+msgid "Convert comma-separated items to list"
+msgstr "Vergüllə ayrılmış elementləri siyahıya çevir"
+
+#: src/whisp/editor.py:1169
+msgid "Convert commas to custom delimiter"
+msgstr "Vergülləri fərdi ayırıcıya çevir"
+
+#: src/whisp/editor.py:1170
+msgid "Convert lines to comma-separated"
+msgstr "Sətirləri vergüllə ayrılmışa çevir"
+
+#: src/whisp/editor.py:1171
+msgid "Convert lines to custom delimiter"
+msgstr "Sətirləri fərdi ayırıcıya çevir"
+
+#: src/whisp/editor.py:1172
+msgid "Move checked items to bottom"
+msgstr "İşarələnmiş elementləri sona köçür"
+
+#: src/whisp/editor.py:1173
+msgid "Remove all checked items"
+msgstr "Bütün işarələnmiş elementləri sil"
+
+#. Translators: Keep "@remindme" and the time syntax "at 6pm" in English; the reminder parser only recognizes English keywords. "Take out trash" is an example task and may be translated.
+#: src/whisp/editor.py:1178
+msgid "Set a reminder (e.g. @remindme Take out trash at 6pm)"
+msgstr "Xatırlatma qur (məs. @remindme Take out trash at 6pm)"
+
+#: src/whisp/editor_helpers/editor_expansions.py:288
+msgid "It is certain."
+msgstr "Bu, dəqiqdir."
+
+#: src/whisp/editor_helpers/editor_expansions.py:288
+msgid "It is decidedly so."
+msgstr "Qətiyyətlə belədir."
+
+#: src/whisp/editor_helpers/editor_expansions.py:288
+msgid "Without a doubt."
+msgstr "Şübhəsiz."
+
+#: src/whisp/editor_helpers/editor_expansions.py:288
+msgid "Yes definitely."
+msgstr "Bəli, mütləq."
+
+#: src/whisp/editor_helpers/editor_expansions.py:288
+msgid "You may rely on it."
+msgstr "Buna arxayın ola bilərsiniz."
+
+#: src/whisp/editor_helpers/editor_expansions.py:288
+msgid "As I see it, yes."
+msgstr "Gördüyüm qədər, bəli."
+
+#: src/whisp/editor_helpers/editor_expansions.py:288
+msgid "Most likely."
+msgstr "Çox güman ki."
+
+#: src/whisp/editor_helpers/editor_expansions.py:288
+msgid "Outlook good."
+msgstr "Perspektiv yaxşıdır."
+
+#: src/whisp/editor_helpers/editor_expansions.py:288
+msgid "Yes."
+msgstr "Bəli."
+
+#: src/whisp/editor_helpers/editor_expansions.py:288
+msgid "Signs point to yes."
+msgstr "Əlamətlər “bəli” deyir."
+
+#: src/whisp/editor_helpers/editor_expansions.py:288
+msgid "Reply hazy, try again."
+msgstr "Cavab dumanlıdır, yenidən cəhd edin."
+
+#: src/whisp/editor_helpers/editor_expansions.py:288
+msgid "Ask again later."
+msgstr "Sonra yenidən soruşun."
+
+#: src/whisp/editor_helpers/editor_expansions.py:288
+msgid "Better not tell you now."
+msgstr "İndi deməsəm yaxşıdır."
+
+#: src/whisp/editor_helpers/editor_expansions.py:288
+msgid "Cannot predict now."
+msgstr "İndi proqnoz vermək olmur."
+
+#: src/whisp/editor_helpers/editor_expansions.py:288
+msgid "Concentrate and ask again."
+msgstr "Fikrinizi cəmləyin və yenidən soruşun."
+
+#: src/whisp/editor_helpers/editor_expansions.py:288
+msgid "Don't count on it."
+msgstr "Buna bel bağlamayın."
+
+#: src/whisp/editor_helpers/editor_expansions.py:288
+msgid "My reply is no."
+msgstr "Cavabım “xeyr”dir."
+
+#: src/whisp/editor_helpers/editor_expansions.py:288
+msgid "My sources say no."
+msgstr "Mənbələrim “xeyr” deyir."
+
+#: src/whisp/editor_helpers/editor_expansions.py:288
+msgid "Outlook not so good."
+msgstr "Perspektiv o qədər də yaxşı deyil."
+
+#: src/whisp/editor_helpers/editor_expansions.py:288
+msgid "Very doubtful."
+msgstr "Çox şübhəlidir."
+
+#: src/whisp/editor_helpers/editor_expansions.py:366
+msgid "Converted to uppercase"
+msgstr "Böyük hərflərə çevrildi"
+
+#: src/whisp/editor_helpers/editor_expansions.py:369
+msgid "Converted to lowercase"
+msgstr "Kiçik hərflərə çevrildi"
+
+#: src/whisp/editor_helpers/editor_expansions.py:372
+msgid "Converted to Title Case"
+msgstr "Başlıq registrinə çevrildi"
+
+#: src/whisp/editor_helpers/editor_expansions.py:377
+msgid "Converted to Sentence case"
+msgstr "Cümlə registrinə çevrildi"
+
+#: src/whisp/editor_helpers/editor_expansions.py:380
+msgid "Capitalized first letter"
+msgstr "Birinci hərf böyük edildi"
+
+#: src/whisp/editor_helpers/editor_expansions.py:383
+msgid "Stripped quotes"
+msgstr "Dırnaqlar silindi"
+
+#: src/whisp/editor_helpers/editor_expansions.py:414
+msgid "Sorted lines alphabetically"
+msgstr "Sətirlər əlifba sırası ilə sıralandı"
+
+#: src/whisp/editor_helpers/editor_expansions.py:420
+msgid "Sorted lines numerically"
+msgstr "Sətirlər ədədlərə görə sıralandı"
+
+#: src/whisp/editor_helpers/editor_expansions.py:423
+msgid "Reversed line order"
+msgstr "Sətirlərin sırası tərsinə çevrildi"
+
+#: src/whisp/editor_helpers/editor_expansions.py:426
+msgid "Removed empty lines"
+msgstr "Boş sətirlər silindi"
+
+#: src/whisp/editor_helpers/editor_expansions.py:445
+msgid "Trimmed whitespace from all lines"
+msgstr "Bütün sətirlərdən baş və son boşluqlar silindi"
+
+#: src/whisp/editor_helpers/editor_expansions.py:454
+msgid "Removed duplicate lines"
+msgstr "Təkrar sətirlər silindi"
+
+#: src/whisp/editor_helpers/editor_expansions.py:465
+msgid "Found duplicate lines"
+msgstr "Təkrar sətirlər tapıldı"
+
+#: src/whisp/editor_helpers/editor_expansions.py:467
+msgid "No duplicates found"
+msgstr "Təkrar tapılmadı"
+
+#: src/whisp/editor_helpers/editor_expansions.py:471
+msgid "Converted commas to list"
+msgstr "Vergüllər siyahıya çevrildi"
+
+#: src/whisp/editor_helpers/editor_expansions.py:479
+msgid "Converted lines to comma-separated"
+msgstr "Sətirlər vergüllə ayrılmışa çevrildi"
+
+#: src/whisp/editor_helpers/editor_expansions.py:494
+msgid "Moved checked items to bottom"
+msgstr "İşarələnmiş elementlər sona köçürüldü"
+
+#: src/whisp/editor_helpers/editor_expansions.py:499
+msgid "Removed all checked items"
+msgstr "Bütün işarələnmiş elementlər silindi"
+
+#: src/whisp/editor_helpers/editor_paste.py:199
+msgid "AutoPaste disabled"
+msgstr "AutoPaste söndürüldü"
+
+#: src/whisp/editor_helpers/editor_paste.py:211
+msgid "AutoPaste active"
+msgstr "AutoPaste aktivdir"
+
+#: src/whisp/editor_helpers/editor_paste.py:213
+msgid "Stop"
+msgstr "Dayandır"
+
+#: src/whisp/editor_helpers/editor_paste.py:425
+msgid "Extracting text from image…"
+msgstr "Şəkildən mətn çıxarılır…"
+
+#: src/whisp/editor_helpers/editor_paste.py:444
+msgid "No text found in image"
+msgstr "Şəkildə mətn tapılmadı"
+
+#: src/whisp/editor_helpers/editor_paste.py:456
+msgid "Failed to extract text from image"
+msgstr "Şəkildən mətn çıxarmaq mümkün olmadı"
+
+#: src/whisp/find_bar.py:61 src/whisp/find_bar.py:89
+msgid "Search"
+msgstr "Axtar"
+
+#: src/whisp/find_bar.py:94 src/whisp/find_bar.py:176 src/whisp/find_bar.py:193
+msgid "Replace"
+msgstr "Əvəz et"
+
+#: src/whisp/find_bar.py:104
+msgid "Re_gular Expressions"
+msgstr "_Müntəzəm ifadələr"
+
+#: src/whisp/find_bar.py:108
+msgid "_Case Sensitive"
+msgstr "_Registrə həssas"
+
+#: src/whisp/find_bar.py:112
+msgid "Match Whole _Word Only"
+msgstr "Yalnız _bütöv sözə uyğunlaşdır"
+
+#: src/whisp/find_bar.py:127
+msgid "Search Options"
+msgstr "Axtarış seçimləri"
+
+#: src/whisp/find_bar.py:143
+msgid "Previous Match (Shift+Enter)"
+msgstr "Əvvəlki uyğunluq (Shift+Enter)"
+
+#: src/whisp/find_bar.py:152
+msgid "Next Match (Enter)"
+msgstr "Növbəti uyğunluq (Enter)"
+
+#: src/whisp/find_bar.py:159
+msgid "Close Search (Esc)"
+msgstr "Axtarışı bağla (Esc)"
+
+#: src/whisp/find_bar.py:196
+msgid "Replace Current Match (Enter)"
+msgstr "Cari uyğunluğu əvəz et (Enter)"
+
+#: src/whisp/find_bar.py:200
+msgid "Replace All"
+msgstr "Hamısını əvəz et"
+
+#: src/whisp/find_bar.py:203
+msgid "Replace All Matches"
+msgstr "Bütün uyğunluqları əvəz et"
+
+#: src/whisp/find_bar.py:482
+msgid "No results"
+msgstr "Nəticə yoxdur"
+
+#: src/whisp/main.py:220
+msgid "Reminder snoozed for 15 minutes"
+msgstr "Xatırlatma 15 dəqiqə təxirə salındı"
+
+#: src/whisp/overview.py:95 src/whisp/overview.py:1320
+msgid "Untitled Note"
+msgstr "Adsız qeyd"
+
+#: src/whisp/overview.py:343
+msgid "1 Note"
+msgstr "1 qeyd"
+
+#: src/whisp/overview.py:343
+#, python-brace-format
+msgid "{count} Notes"
+msgstr "{count} qeyd"
+
+#: src/whisp/overview.py:358
+msgid "New _Note"
+msgstr "Yeni _qeyd"
+
+#: src/whisp/overview.py:362
+msgid "Search notes"
+msgstr "Qeydləri axtar"
+
+#: src/whisp/overview.py:599 src/whisp/overview.py:1101
+msgid "Default"
+msgstr "Standart"
+
+#: src/whisp/overview.py:1310 src/whisp/window.py:919
+msgid "Cannot delete the default empty note"
+msgstr "Standart boş qeydi silmək olmur"
+
+#: src/whisp/overview.py:1322 src/whisp/window.py:930
+msgid "Delete Note?"
+msgstr "Qeyd silinsin?"
+
+#: src/whisp/overview.py:1323 src/whisp/window.py:931
+#, python-brace-format
+msgid "“{title}” will be moved to the trash. You can undo this with Ctrl+Shift+T."
+msgstr "“{title}” zibil qutusuna atılacaq. Bunu Ctrl+Shift+T ilə geri qaytara bilərsiniz."
+
+#: src/whisp/overview.py:1326 src/whisp/window.py:934
+msgid "Delete"
+msgstr "Sil"
+
+#: src/whisp/reminders.py:169
+#, python-brace-format
+msgid "Today, {time}"
+msgstr "Bu gün, {time}"
+
+#: src/whisp/reminders.py:171
+#, python-brace-format
+msgid "Tomorrow, {time}"
+msgstr "Sabah, {time}"
+
+#: src/whisp/reminders.py:173
+#, python-brace-format
+msgid "{weekday}, {time}"
+msgstr "{weekday}, {time}"
+
+#: src/whisp/reminders.py:176 src/whisp/reminders.py:178
+#, python-brace-format
+msgid "{date}, {time}"
+msgstr "{date}, {time}"
+
+#: src/whisp/reminders.py:183 src/whisp/reminders.py:211 src/whisp/reminders.py:884
+msgid "Reminder"
+msgstr "Xatırlatma"
+
+#: src/whisp/reminders.py:883
+msgid "Whisp Reminder"
+msgstr "Whisp xatırlatması"
+
+#: src/whisp/reminders.py:900
+msgid "Snooze 15m"
+msgstr "15 dəq təxirə sal"
+
+#: src/whisp/text_search.py:104
+msgid "Match out of sync"
+msgstr "Uyğunluq artıq köhnəlib"
+
+#: src/whisp/window.py:244
+msgid "Toggle Live Formatting"
+msgstr "Canlı formatlamanı aç/bağla"
+
+#: src/whisp/window.py:260
+msgid "Notes Overview (Ctrl+O)"
+msgstr "Qeydlərin icmalı (Ctrl+O)"
+
+#: src/whisp/window.py:280
+msgid "Keyboard Shortcuts"
+msgstr "Klaviatura qısayolları"
+
+#: src/whisp/window.py:282
+msgid "About Whisp"
+msgstr "Whisp haqqında"
+
+#: src/whisp/window.py:286
+msgid "Donate to Whisp"
+msgstr "Whisp-ə ianə et"
+
+#: src/whisp/window.py:560
+msgid "Note pinned"
+msgstr "Qeyd bərkidildi"
+
+#: src/whisp/window.py:597
+msgid "Note Unpinned"
+msgstr "Qeyd bərkitmədən çıxarıldı"
+
+#: src/whisp/window.py:616
+#, python-brace-format
+msgid ""
+"# 👋 Welcome to Whisp!\n"
+"\n"
+"Whisp is the frictionless anti-note. There are no save buttons or files to manage here.\n"
+"\n"
+"## Navigation\n"
+"👉 **Swipe left and right** on your touchpad (or use `Ctrl+[` and `Ctrl+]`) to switch between notes.\n"
+"➕ To create a new note, simply swipe past the last note!\n"
+"\n"
+"## Features\n"
+"☑ **Checklists**: Press `Ctrl+S` on any line to instantly create or toggle a checkbox.\n"
+"🔗 **Smart Links**: Paste any long URL, and Whisp will automatically shorten it to keep your notes clean.\n"
+"📋 **Plain Paste**: Use `Ctrl+Shift+V` to paste text cleanly without weird formatting.\n"
+"🎨 **Themes**: Open Preferences (`Ctrl+,`) to pick a paper background (like Grid or Dotted) and color scheme.\n"
+"\n"
+"📖 **Manual**: For a full list of features, check out the [User Manual]({url})\n"
+"\n"
+"🗑️ Press `Ctrl+D` to delete this note when you're done reading it!"
+msgstr ""
+"# 👋 Whisp-ə xoş gəlmisiniz!\n"
+"\n"
+"Whisp maneəsiz anti-qeyddir. Burada saxlama düyməsi və idarə ediləcək fayl yoxdur.\n"
+"\n"
+"## Hərəkət\n"
+"👉 Qeydlər arasında keçmək üçün toxunma panelində **sola və sağa sürüşdürün** (və ya `Ctrl+[` və `Ctrl+]` istifadə edin).\n"
+"➕ Yeni qeyd yaratmaq üçün sadəcə sonuncu qeyddən sonra da sürüşdürün!\n"
+"\n"
+"## İmkanlar\n"
+"☑ **Yoxlama siyahıları**: Bayrağı dərhal yaratmaq və ya dəyişmək üçün istənilən sətirdə `Ctrl+S` basın.\n"
+"🔗 **Ağıllı keçidlər**: İstənilən uzun URL-i yapışdırın, qeydləriniz səliqəli qalsın deyə Whisp onu avtomatik qısaldacaq.\n"
+"📋 **Sadə yapışdırma**: Mətni qəribə formatlama olmadan təmiz yapışdırmaq üçün `Ctrl+Shift+V` istifadə edin.\n"
+"🎨 **Mövzular**: Kağız arxa fonu (“Tor” və ya “Nöqtəli” kimi) və rəng sxemi seçmək üçün Seçimləri (`Ctrl+,`) açın.\n"
+"\n"
+"📖 **Təlimat**: İmkanların tam siyahısı üçün [istifadəçi təlimatına]({url}) baxın\n"
+"\n"
+"🗑️ Oxuyub bitirəndə bu qeydi silmək üçün `Ctrl+D` basın!"
+
+#: src/whisp/window.py:735
+#, python-brace-format
+msgid "{version}: Reminders, Code & Links"
+msgstr "{version}: Xatırlatmalar, kod və keçidlər"
+
+#: src/whisp/window.py:741
+msgid "Details"
+msgstr "Təfərrüatlar"
+
+#: src/whisp/window.py:855
+msgid "Note Copied"
+msgstr "Qeyd kopyalandı"
+
+#: src/whisp/window.py:882
+msgid "Note moved to front"
+msgstr "Qeyd önə köçürüldü"
+
+#: src/whisp/window.py:984
+msgid "Note deleted"
+msgstr "Qeyd silindi"
+
+#: src/whisp/window.py:987
+msgid "Note deleted — reminder deactivated"
+msgstr "Qeyd silindi — xatırlatma söndürüldü"
+
+#: src/whisp/window.py:1003
+#, python-brace-format
+msgid "Permanent delete fallback (Error: {error})"
+msgstr "Ehtiyat olaraq həmişəlik silmə (Xəta: {error})"
+
+#: src/whisp/window.py:1005
+#, python-brace-format
+msgid "Failed to delete completely: {error}"
+msgstr "Tamamilə silmək mümkün olmadı: {error}"
+
+#: src/whisp/window.py:1452
+msgid "Entered Slate mode"
+msgstr "Lövhə rejiminə keçildi"
+
+#: src/whisp/window.py:1452
+msgid "Exited Slate mode"
+msgstr "Lövhə rejimindən çıxıldı"

@@ -155,6 +155,10 @@ class Config:
         self.config_data["data_dir"] = str(value)
         self.save_config()
 
+    @property
+    def trash_dir(self):
+        return self.data_dir / ".trash"
+
     def get(self, key, default=None):
         if key in STATE_KEYS:
             return self.state_data.get(key, default)
@@ -169,5 +173,3 @@ class Config:
             self.save_config()
 
 config = Config()
-DATA_DIR = config.data_dir
-TRASH_DIR = DATA_DIR / ".trash"

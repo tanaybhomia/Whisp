@@ -7,7 +7,7 @@ import locale
 from pathlib import Path
 from typing import cast, Any, TYPE_CHECKING
 from gi.repository import Gtk, Adw, Gdk, Gio, GLib, Pango, GObject
-from whisp.config import config, DATA_DIR, TRASH_DIR
+from whisp.config import config
 from whisp.editor import NoteEditor
 from whisp.stats import tracker
 from whisp.notes import sort_paths_with_order
@@ -76,10 +76,10 @@ class WhispWindow(Adw.ApplicationWindow):
             )
         self.apply_theme()
         
-        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        config.data_dir.mkdir(parents=True, exist_ok=True)
         import json
         self.metadata = {}
-        meta_file = DATA_DIR / "metadata.json"
+        meta_file = config.data_dir / "metadata.json"
         if meta_file.exists():
             try:
                 self.metadata = json.loads(meta_file.read_text())
@@ -503,7 +503,7 @@ class WhispWindow(Adw.ApplicationWindow):
 
     def save_metadata(self):
         import json
-        meta_file = DATA_DIR / "metadata.json"
+        meta_file = config.data_dir / "metadata.json"
         meta_file.write_text(json.dumps(self.metadata))
 
     def on_pin_note_toggled(self, btn):
@@ -610,14 +610,14 @@ class WhispWindow(Adw.ApplicationWindow):
         is_first_run = config.get("first_run", True)
         if is_first_run:
             config.set("first_run", False)
-            welcome_file = DATA_DIR / "Welcome to Whisp.md"
+            welcome_file = config.data_dir / "Welcome to Whisp.md"
             if not welcome_file.exists():
                 welcome_text = _(
                     "# 👋 Welcome to Whisp!\n\nWhisp is the frictionless anti-note. There are no save buttons or files to manage here.\n\n## Navigation\n👉 **Swipe left and right** on your touchpad (or use `Ctrl+[` and `Ctrl+]`) to switch between notes.\n➕ To create a new note, simply swipe past the last note!\n\n## Features\n☑ **Checklists**: Press `Ctrl+S` on any line to instantly create or toggle a checkbox.\n🔗 **Smart Links**: Paste any long URL, and Whisp will automatically shorten it to keep your notes clean.\n📋 **Plain Paste**: Use `Ctrl+Shift+V` to paste text cleanly without weird formatting.\n🎨 **Themes**: Open Preferences (`Ctrl+,`) to pick a paper background (like Grid or Dotted) and color scheme.\n\n📖 **Manual**: For a full list of features, check out the [User Manual]({url})\n\n🗑️ Press `Ctrl+D` to delete this note when you're done reading it!"
                 ).format(url="https://tanaybhomia.github.io/Whisp/manual.html")
                 welcome_file.write_text(welcome_text, encoding='utf-8')
                 
-        files = sorted(DATA_DIR.glob("*.md"), key=lambda f: os.path.getmtime(f) if f.exists() else 0, reverse=True)
+        files = sorted(config.data_dir.glob("*.md"), key=lambda f: os.path.getmtime(f) if f.exists() else 0, reverse=True)
         
         archive_days = config.get("archive_days", 0)
         import time
@@ -819,8 +819,8 @@ class WhispWindow(Adw.ApplicationWindow):
             if editor.is_empty():
                 try:
                     if editor.file_path and Path(editor.file_path).exists():
-                        # Only delete empty notes that belong to Whisp's own DATA_DIR
-                        if Path(editor.file_path).resolve().parent == DATA_DIR.resolve():
+                        # Only delete empty notes that belong to Whisp's own notes directory
+                        if Path(editor.file_path).resolve().parent == config.data_dir.resolve():
                             Path(editor.file_path).unlink()
                 except:
                     pass
@@ -891,8 +891,8 @@ class WhispWindow(Adw.ApplicationWindow):
         if not self.last_deleted_file:
             return
             
-        trash_path = TRASH_DIR / self.last_deleted_file
-        data_path = DATA_DIR / self.last_deleted_file
+        trash_path = config.trash_dir / self.last_deleted_file
+        data_path = config.data_dir / self.last_deleted_file
         
         if trash_path.exists():
             shutil.move(str(trash_path), str(data_path))
@@ -987,8 +987,8 @@ class WhispWindow(Adw.ApplicationWindow):
             toast_msg = _("Note deleted — reminder deactivated")
         if file_path_obj.exists():
             try:
-                TRASH_DIR.mkdir(parents=True, exist_ok=True)
-                dest_path = TRASH_DIR / file_path_obj.name
+                config.trash_dir.mkdir(parents=True, exist_ok=True)
+                dest_path = config.trash_dir / file_path_obj.name
 
                 if dest_path.exists():
                     dest_path.unlink()

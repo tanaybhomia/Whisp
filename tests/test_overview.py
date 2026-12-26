@@ -519,10 +519,8 @@ class TestOverview(unittest.TestCase):
             f3.write_text("# Third\nThree", encoding="utf-8")
 
             orig_data_dir = config.config_data.get("data_dir")
-            orig_win_dir = win_mod.DATA_DIR
             try:
                 config.config_data["data_dir"] = str(tmp_path)
-                win_mod.DATA_DIR = tmp_path
                 win = win_mod.WhispWindow()
                 win.metadata = {}
                 win.carousel.remove(win.carousel.get_nth_page(0)) if win.carousel.get_n_pages() else None
@@ -545,7 +543,6 @@ class TestOverview(unittest.TestCase):
                 self.assertIs(win.carousel.get_nth_page(1), ed2)
                 win.destroy()
             finally:
-                win_mod.DATA_DIR = orig_win_dir
                 if orig_data_dir is not None:
                     config.config_data["data_dir"] = orig_data_dir
 
